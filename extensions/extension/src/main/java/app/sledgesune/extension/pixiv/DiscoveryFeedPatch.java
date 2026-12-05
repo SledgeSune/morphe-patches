@@ -206,7 +206,7 @@ public final class DiscoveryFeedPatch {
         int xRestrict;
         int pages;
         boolean ai;
-        /** pixiv.net bookmark id, or null when not bookmarked. */
+        /** Non-null when the work is bookmarked. */
         String bookmarkId;
         boolean bookmarkBusy;
     }
@@ -285,40 +285,82 @@ public final class DiscoveryFeedPatch {
         return works;
     }
 
-    private static final java.util.regex.Pattern CSRF =
-            java.util.regex.Pattern.compile("token[^0-9a-zA-Z]{1,8}([0-9a-f]{32})");
+    private static final String APP_API = "https://app-api.pixiv.net/";
 
-    /** pixiv.net's CSRF token for POST requests, from the signed-in home page. */
-    static String fetchCsrf(String userAgent) throws Exception {
-        String html = new String(get(WEB, userAgent, true), "UTF-8");
-        java.util.regex.Matcher m = CSRF.matcher(html);
-        if (!m.find()) throw new Exception("no pixiv.net token (signed out?)");
-        return m.group(1);
+    /**
+     * The access token pixiv's app keeps in Android's account store (account type "net.pixiv", token type
+     * "unlimited"). This code runs inside the app, which owns that account, so it may read it.
+     */
+    static String appToken(Context context) {
+        android.accounts.AccountManager manager = android.accounts.AccountManager.get(context);
+        for (android.accounts.Account account : manager.getAccountsByType("net.pixiv")) {
+            String token = manager.peekAuthToken(account, "unlimited");
+            if (token != null && !token.isEmpty()) return token;
+        }
+        return null;
     }
 
-    private static JSONObject checked(byte[] response) throws Exception {
-        JSONObject json = new JSONObject(new String(response, "UTF-8"));
-        if (json.optBoolean("error")) throw new Exception(json.optString("message", "pixiv.net error"));
-        return json;
+    /** POST to pixiv's app API with the app's own sign-in, the way the app sends its likes. */
+    static void appApiPost(Context context, String path, String form) throws Exception {
+        String token = appToken(context);
+        if (token == null) throw new Exception("not signed in to the app");
+        String version;
+        try {
+            version = context.getPackageManager().getPackageInfo(context.getPackageName(), 0).versionName;
+        } catch (Throwable t) {
+            version = "6.203.0";
+        }
+        HttpURLConnection conn = (HttpURLConnection) new URL(APP_API + path).openConnection();
+        try {
+            conn.setConnectTimeout(15000);
+            conn.setReadTimeout(20000);
+            conn.setRequestMethod("POST");
+            conn.setDoOutput(true);
+            conn.setRequestProperty("Authorization", "Bearer " + token);
+            conn.setRequestProperty("App-OS", "android");
+            conn.setRequestProperty("App-OS-Version", Build.VERSION.RELEASE);
+            conn.setRequestProperty("App-Version", version);
+            conn.setRequestProperty("User-Agent", "PixivAndroidApp/" + version + " (Android "
+                    + Build.VERSION.RELEASE + "; " + Build.MODEL + ")");
+            conn.setRequestProperty("Accept-Language", Locale.getDefault().toLanguageTag());
+            conn.setRequestProperty("Content-Type", "application/x-www-form-urlencoded; charset=utf-8");
+            try (java.io.OutputStream out = conn.getOutputStream()) {
+                out.write(form.getBytes("UTF-8"));
+            }
+            int code = conn.getResponseCode();
+            if (code / 100 == 2) return;
+            String message = "HTTP " + code;
+            try (InputStream in = conn.getErrorStream()) {
+                if (in != null) {
+                    ByteArrayOutputStream out = new ByteArrayOutputStream();
+                    byte[] buf = new byte[4096];
+                    int n;
+                    while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+                    JSONObject error = new JSONObject(out.toString("UTF-8")).optJSONObject("error");
+                    if (error != null) {
+                        String detail = error.optString("user_message", "");
+                        if (detail.isEmpty()) detail = error.optString("message", "");
+                        if (!detail.isEmpty()) message += ": " + detail;
+                        // The app renews its token when it next talks to pixiv; until then it may be stale.
+                        if (detail.contains("invalid_grant") || detail.contains("OAuth")) {
+                            message += " (open any work once, then try again)";
+                        }
+                    }
+                }
+            } catch (Throwable ignored) {
+            }
+            throw new Exception(message);
+        } finally {
+            conn.disconnect();
+        }
     }
 
-    /** Public bookmark; returns the new bookmark id. */
-    static String addBookmark(String illustId, String csrf, String userAgent) throws Exception {
-        JSONObject body = new JSONObject();
-        body.put("illust_id", illustId);
-        body.put("restrict", 0);
-        body.put("comment", "");
-        body.put("tags", new JSONArray());
-        JSONObject json = checked(request(WEB + "ajax/illusts/bookmarks/add", userAgent, true, csrf,
-                "application/json; charset=utf-8", body.toString()));
-        JSONObject result = json.optJSONObject("body");
-        String id = result == null ? null : result.optString("last_bookmark_id", null);
-        return id == null || id.isEmpty() || "null".equals(id) ? "?" : id;
+    static void addBookmark(Context context, String illustId) throws Exception {
+        appApiPost(context, "v2/illust/bookmark/add", "illust_id=" + illustId + "&restrict=public");
     }
 
-    static void deleteBookmark(String bookmarkId, String csrf, String userAgent) throws Exception {
-        checked(request(WEB + "ajax/illusts/bookmarks/delete", userAgent, true, csrf,
-                "application/x-www-form-urlencoded; charset=utf-8", "bookmark_id=" + bookmarkId));
+    static void deleteBookmark(Context context, String illustId) throws Exception {
+        appApiPost(context, "v1/illust/bookmark/delete", "illust_id=" + illustId);
     }
 
     static void loadThumb(final ImageView view, final String url) {
@@ -564,7 +606,6 @@ public final class DiscoveryFeedPatch {
         List<Work> works = new ArrayList<>();
         String mode;
         SwipeFrame content;
-        volatile String csrf;
 
         Dialog dialog;
         GridView grid;
@@ -865,7 +906,7 @@ public final class DiscoveryFeedPatch {
                     case 1: content.setRefreshing(true); reload(); break;
                     case 2: openSignIn(); break;
                     case 3: pasteCookie(); break;
-                    case 4: signOut(); csrf = null; resetAll(); break;
+                    case 4: signOut(); resetAll(); break;
                     default: break;
                 }
                 return true;
@@ -992,35 +1033,25 @@ public final class DiscoveryFeedPatch {
 
         void toggleBookmark(final Work work) {
             if (work.bookmarkBusy) return;
-            final String previous = work.bookmarkId;
-            if ("?".equals(previous)) {
-                Toast.makeText(activity, "Open the work to remove this bookmark", Toast.LENGTH_SHORT).show();
-                return;
-            }
+            final boolean wasLiked = work.bookmarkId != null;
             work.bookmarkBusy = true;
-            work.bookmarkId = previous == null ? "?" : null; // show the new state right away
+            work.bookmarkId = wasLiked ? null : "liked"; // show the new state right away
             adapter.notifyDataSetChanged();
             IMAGES.execute(() -> {
-                String newId = null;
                 String error = null;
                 try {
-                    if (csrf == null) csrf = fetchCsrf(userAgent);
-                    if (previous == null) newId = addBookmark(work.id, csrf, userAgent);
-                    else deleteBookmark(previous, csrf, userAgent);
+                    if (wasLiked) deleteBookmark(activity, work.id);
+                    else addBookmark(activity, work.id);
                 } catch (Throwable t) {
                     Log.w(TAG, "bookmark", t);
                     error = t.getMessage();
-                    csrf = null;
                 }
-                final String id = newId;
                 final String err = error;
                 MAIN.post(() -> {
                     work.bookmarkBusy = false;
                     if (err != null) {
-                        work.bookmarkId = previous;
-                        Toast.makeText(activity, "Bookmark failed: " + err, Toast.LENGTH_SHORT).show();
-                    } else {
-                        work.bookmarkId = previous == null ? id : null;
+                        work.bookmarkId = wasLiked ? "liked" : null;
+                        Toast.makeText(activity, "Bookmark failed: " + err, Toast.LENGTH_LONG).show();
                     }
                     adapter.notifyDataSetChanged();
                 });
@@ -1062,7 +1093,6 @@ public final class DiscoveryFeedPatch {
             holder[0] = openDialog("pixiv.net sign-in", box, null);
             holder[0].setOnDismissListener(d -> {
                 web.destroy();
-                csrf = null;
                 resetAll();
             });
             web.loadUrl(LOGIN_URL);
@@ -1088,8 +1118,7 @@ public final class DiscoveryFeedPatch {
                             return;
                         }
                         setSession(value);
-                        csrf = null;
-                        resetAll();
+                                resetAll();
                     })
                     .setNegativeButton("Cancel", null)
                     .show();
