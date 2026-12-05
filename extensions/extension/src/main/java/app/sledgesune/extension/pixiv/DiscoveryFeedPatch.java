@@ -176,9 +176,17 @@ public final class DiscoveryFeedPatch {
         int xRestrict;
         int pages;
         boolean ai;
+        /** pixiv.net bookmark id, or null when not bookmarked. */
+        String bookmarkId;
+        boolean bookmarkBusy;
     }
 
     private static byte[] get(String url, String userAgent, boolean withCookies) throws Exception {
+        return request(url, userAgent, withCookies, null, null, null);
+    }
+
+    private static byte[] request(String url, String userAgent, boolean withCookies, String csrf,
+                                  String contentType, String body) throws Exception {
         HttpURLConnection conn = (HttpURLConnection) new URL(url).openConnection();
         try {
             conn.setConnectTimeout(15000);
@@ -189,6 +197,16 @@ public final class DiscoveryFeedPatch {
                 String c = cookies();
                 if (c != null) conn.setRequestProperty("Cookie", c);
                 conn.setRequestProperty("Accept", "application/json");
+            }
+            if (body != null) {
+                conn.setRequestMethod("POST");
+                conn.setDoOutput(true);
+                conn.setRequestProperty("Origin", "https://www.pixiv.net");
+                if (csrf != null) conn.setRequestProperty("X-CSRF-Token", csrf);
+                conn.setRequestProperty("Content-Type", contentType);
+                try (java.io.OutputStream out = conn.getOutputStream()) {
+                    out.write(body.getBytes("UTF-8"));
+                }
             }
             int code = conn.getResponseCode();
             if (code != 200) throw new Exception("HTTP " + code);
@@ -224,13 +242,53 @@ public final class DiscoveryFeedPatch {
             w.title = o.optString("title");
             w.user = o.optString("userName");
             JSONObject urls = o.optJSONObject("urls");
-            w.thumb = urls != null && urls.has("360x360") ? urls.optString("360x360") : o.optString("url");
+            // Two columns, like pixiv's own grid: take the largest square crop available.
+            w.thumb = urls != null && urls.has("540x540") ? urls.optString("540x540")
+                    : urls != null && urls.has("360x360") ? urls.optString("360x360") : o.optString("url");
+            JSONObject bookmark = o.optJSONObject("bookmarkData");
+            w.bookmarkId = bookmark == null ? null : bookmark.optString("id", null);
             w.xRestrict = o.optInt("xRestrict");
             w.pages = o.optInt("pageCount", 1);
             w.ai = o.optInt("aiType") == 2;
             works.add(w);
         }
         return works;
+    }
+
+    private static final java.util.regex.Pattern CSRF =
+            java.util.regex.Pattern.compile("token[^0-9a-zA-Z]{1,8}([0-9a-f]{32})");
+
+    /** pixiv.net's CSRF token for POST requests, from the signed-in home page. */
+    static String fetchCsrf(String userAgent) throws Exception {
+        String html = new String(get(WEB, userAgent, true), "UTF-8");
+        java.util.regex.Matcher m = CSRF.matcher(html);
+        if (!m.find()) throw new Exception("no pixiv.net token (signed out?)");
+        return m.group(1);
+    }
+
+    private static JSONObject checked(byte[] response) throws Exception {
+        JSONObject json = new JSONObject(new String(response, "UTF-8"));
+        if (json.optBoolean("error")) throw new Exception(json.optString("message", "pixiv.net error"));
+        return json;
+    }
+
+    /** Public bookmark; returns the new bookmark id. */
+    static String addBookmark(String illustId, String csrf, String userAgent) throws Exception {
+        JSONObject body = new JSONObject();
+        body.put("illust_id", illustId);
+        body.put("restrict", 0);
+        body.put("comment", "");
+        body.put("tags", new JSONArray());
+        JSONObject json = checked(request(WEB + "ajax/illusts/bookmarks/add", userAgent, true, csrf,
+                "application/json; charset=utf-8", body.toString()));
+        JSONObject result = json.optJSONObject("body");
+        String id = result == null ? null : result.optString("last_bookmark_id", null);
+        return id == null || id.isEmpty() || "null".equals(id) ? "?" : id;
+    }
+
+    static void deleteBookmark(String bookmarkId, String csrf, String userAgent) throws Exception {
+        checked(request(WEB + "ajax/illusts/bookmarks/delete", userAgent, true, csrf,
+                "application/x-www-form-urlencoded; charset=utf-8", "bookmark_id=" + bookmarkId));
     }
 
     static void loadThumb(final ImageView view, final String url) {
@@ -272,11 +330,17 @@ public final class DiscoveryFeedPatch {
 
     static final class Page {
         final Activity activity;
-        final boolean night;
         final int background;
         final int primaryText;
         final int secondaryText;
         final int placeholder;
+        final int chipBackground;
+        final int chipText;
+        final int likeColor;
+        final boolean night;
+        final int icLike;
+        final int icLiked;
+        final int icMultiple;
         final SharedPreferences prefs;
         final String userAgent;
 
@@ -286,6 +350,7 @@ public final class DiscoveryFeedPatch {
         int generation;
         boolean loading;
         boolean exhausted;
+        volatile String csrf;
 
         Dialog dialog;
         GridView grid;
@@ -296,12 +361,20 @@ public final class DiscoveryFeedPatch {
 
         Page(Activity activity) {
             this.activity = activity;
-            night = (activity.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
-                    == Configuration.UI_MODE_NIGHT_YES;
-            background = night ? 0xFF121212 : 0xFFFFFFFF;
-            primaryText = night ? 0xFFEDEDED : 0xFF1F1F1F;
-            secondaryText = night ? 0xFF9E9E9E : 0xFF707070;
-            placeholder = night ? 0xFF2A2A2A : 0xFFEDEDED;
+            boolean systemNight = (activity.getResources().getConfiguration().uiMode
+                    & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+            // pixiv's own theme colours (its "charcoal" palette), so the page looks like the app.
+            background = attr("colorCharcoalBackground1", systemNight ? Color.BLACK : Color.WHITE);
+            night = Color.red(background) + Color.green(background) + Color.blue(background) < 384;
+            primaryText = attr("colorCharcoalText1", night ? 0xFFF5F5F5 : 0xFF1F1F1F);
+            secondaryText = attr("colorCharcoalText3", night ? 0xFF9E9E9E : 0xFF707070);
+            placeholder = attr("colorCharcoalSurface3", night ? 0xFF2A2A2A : 0xFFEDEDED);
+            chipBackground = attr("colorCharcoalSurface4", 0x99000000);
+            chipText = attr("colorCharcoalText5", Color.WHITE);
+            likeColor = attr("colorCharcoalLike", 0xFFFF4060);
+            icLike = drawable("feature_component_ic_button_like");
+            icLiked = drawable("feature_component_ic_button_liked");
+            icMultiple = drawable("feature_commonlist_ic_thumbnail_multiple");
             prefs = activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
             mode = prefs.getString("mode", "all");
             String ua;
@@ -311,6 +384,25 @@ public final class DiscoveryFeedPatch {
                 ua = null;
             }
             userAgent = ua;
+        }
+
+        int attr(String name, int fallback) {
+            try {
+                int id = activity.getResources().getIdentifier(name, "attr", activity.getPackageName());
+                if (id == 0) return fallback;
+                TypedValue value = new TypedValue();
+                if (!activity.getTheme().resolveAttribute(id, value, true)) return fallback;
+                if (value.type >= TypedValue.TYPE_FIRST_COLOR_INT && value.type <= TypedValue.TYPE_LAST_COLOR_INT) {
+                    return value.data;
+                }
+                if (value.resourceId != 0) return activity.getColor(value.resourceId);
+            } catch (Throwable ignored) {
+            }
+            return fallback;
+        }
+
+        int drawable(String name) {
+            return activity.getResources().getIdentifier(name, "drawable", activity.getPackageName());
         }
 
         int dp(float value) {
@@ -340,16 +432,18 @@ public final class DiscoveryFeedPatch {
             });
 
             FrameLayout header = new FrameLayout(activity);
-            TextView back = text(26, primaryText, false);
+            TextView back = text(24, primaryText, false);
             back.setText("←");
             back.setGravity(Gravity.CENTER);
             back.setOnClickListener(v -> d.dismiss());
             header.addView(back, new FrameLayout.LayoutParams(dp(56), dp(56), Gravity.START | Gravity.CENTER_VERTICAL));
-            TextView titleView = text(20, primaryText, true);
+            TextView titleView = text(18, primaryText, true);
             titleView.setText(title);
             titleView.setSingleLine(true);
-            header.addView(titleView, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
+            FrameLayout.LayoutParams tlp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.START | Gravity.CENTER_VERTICAL);
+            tlp.setMarginStart(dp(64));
+            header.addView(titleView, tlp);
             if (headerEnd != null) {
                 header.addView(headerEnd, new FrameLayout.LayoutParams(dp(56), dp(56),
                         Gravity.END | Gravity.CENTER_VERTICAL));
@@ -363,6 +457,7 @@ public final class DiscoveryFeedPatch {
             if (window != null) {
                 window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
                 window.setBackgroundDrawable(new ColorDrawable(background));
+                window.setWindowAnimations(0);
                 // The sign-in page needs the keyboard; dialogs block it by default.
                 window.clearFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
                         | WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM);
@@ -384,7 +479,7 @@ public final class DiscoveryFeedPatch {
             // Mode tabs, like pixiv.net/discovery.
             LinearLayout tabRow = new LinearLayout(activity);
             tabRow.setOrientation(LinearLayout.HORIZONTAL);
-            tabRow.setPadding(dp(12), 0, dp(12), dp(8));
+            tabRow.setPadding(dp(16), 0, dp(16), dp(12));
             for (int i = 0; i < MODES.length; i++) {
                 final String m = MODES[i];
                 TextView tab = text(14, primaryText, true);
@@ -409,16 +504,15 @@ public final class DiscoveryFeedPatch {
             body.addView(tabRow);
 
             FrameLayout content = new FrameLayout(activity);
+            // pixiv's own illustration grid: 2 columns of square thumbnails, no captions.
             grid = new GridView(activity);
-            grid.setNumColumns(3);
+            grid.setNumColumns(2);
             grid.setHorizontalSpacing(dp(4));
-            grid.setVerticalSpacing(dp(10));
-            grid.setPadding(dp(4), 0, dp(4), dp(8));
-            grid.setClipToPadding(false);
+            grid.setVerticalSpacing(dp(4));
             grid.setStretchMode(GridView.STRETCH_COLUMN_WIDTH);
+            grid.setSelector(new ColorDrawable(Color.TRANSPARENT));
             adapter = new Adapter();
             grid.setAdapter(adapter);
-            grid.setOnItemClickListener((parent, v, position, id) -> openWork(works.get(position)));
             grid.setOnScrollListener(new AbsListView.OnScrollListener() {
                 @Override
                 public void onScrollStateChanged(AbsListView view, int scrollState) {
@@ -426,7 +520,7 @@ public final class DiscoveryFeedPatch {
 
                 @Override
                 public void onScroll(AbsListView view, int first, int visible, int total) {
-                    if (total > 0 && first + visible >= total - 9) loadMore();
+                    if (total > 0 && first + visible >= total - 6) loadMore();
                 }
             });
             content.addView(grid, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
@@ -456,7 +550,7 @@ public final class DiscoveryFeedPatch {
                     ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
             body.addView(content, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
 
-            TextView more = text(24, primaryText, true);
+            TextView more = text(22, primaryText, true);
             more.setText("⋮");
             more.setGravity(Gravity.CENTER);
             more.setOnClickListener(this::showMenu);
@@ -470,9 +564,9 @@ public final class DiscoveryFeedPatch {
                 boolean selected = MODES[i].equals(mode);
                 GradientDrawable bg = new GradientDrawable();
                 bg.setCornerRadius(dp(18));
-                bg.setColor(selected ? (night ? 0xFFEDEDED : 0xFF1F1F1F) : placeholder);
+                bg.setColor(selected ? primaryText : placeholder);
                 tabs[i].setBackground(bg);
-                tabs[i].setTextColor(selected ? (night ? 0xFF121212 : Color.WHITE) : primaryText);
+                tabs[i].setTextColor(selected ? background : primaryText);
             }
         }
 
@@ -487,7 +581,7 @@ public final class DiscoveryFeedPatch {
                     case 1: reload(); break;
                     case 2: openSignIn(); break;
                     case 3: pasteCookie(); break;
-                    case 4: signOut(); reload(); break;
+                    case 4: signOut(); csrf = null; reload(); break;
                     default: break;
                 }
                 return true;
@@ -565,6 +659,18 @@ public final class DiscoveryFeedPatch {
         }
 
         void openWork(Work work) {
+            // pixiv's own single-work screen, the same one its "open by id" code starts. The website link
+            // (https://www.pixiv.net/artworks/<id>) goes through the app's start-up screen first.
+            try {
+                Intent intent = new Intent();
+                intent.setClassName(activity.getPackageName(),
+                        "jp.pxv.android.feature.illustviewer.detail.IllustDetailSingleActivity");
+                intent.putExtra("ILLUST_ID", Long.parseLong(work.id));
+                activity.startActivity(intent);
+                return;
+            } catch (Throwable t) {
+                Log.w(TAG, "open detail directly", t);
+            }
             try {
                 Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(WEB + "artworks/" + work.id));
                 intent.setPackage(activity.getPackageName());
@@ -573,6 +679,43 @@ public final class DiscoveryFeedPatch {
                 Log.e(TAG, "open work", t);
                 Toast.makeText(activity, "Couldn't open work " + work.id, Toast.LENGTH_SHORT).show();
             }
+        }
+
+        void toggleBookmark(final Work work) {
+            if (work.bookmarkBusy) return;
+            final String previous = work.bookmarkId;
+            if ("?".equals(previous)) {
+                Toast.makeText(activity, "Open the work to remove this bookmark", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            work.bookmarkBusy = true;
+            work.bookmarkId = previous == null ? "?" : null; // show the new state right away
+            adapter.notifyDataSetChanged();
+            IMAGES.execute(() -> {
+                String newId = null;
+                String error = null;
+                try {
+                    if (csrf == null) csrf = fetchCsrf(userAgent);
+                    if (previous == null) newId = addBookmark(work.id, csrf, userAgent);
+                    else deleteBookmark(previous, csrf, userAgent);
+                } catch (Throwable t) {
+                    Log.w(TAG, "bookmark", t);
+                    error = t.getMessage();
+                    csrf = null;
+                }
+                final String id = newId;
+                final String err = error;
+                MAIN.post(() -> {
+                    work.bookmarkBusy = false;
+                    if (err != null) {
+                        work.bookmarkId = previous;
+                        Toast.makeText(activity, "Bookmark failed: " + err, Toast.LENGTH_SHORT).show();
+                    } else {
+                        work.bookmarkId = previous == null ? id : null;
+                    }
+                    adapter.notifyDataSetChanged();
+                });
+            });
         }
 
         void openSignIn() {
@@ -610,6 +753,7 @@ public final class DiscoveryFeedPatch {
             holder[0] = openDialog("pixiv.net sign-in", box, null);
             holder[0].setOnDismissListener(d -> {
                 web.destroy();
+                csrf = null;
                 reload();
             });
             web.loadUrl(LOGIN_URL);
@@ -635,6 +779,7 @@ public final class DiscoveryFeedPatch {
                             return;
                         }
                         setSession(value);
+                        csrf = null;
                         reload();
                     })
                     .setNegativeButton("Cancel", null)
@@ -672,68 +817,70 @@ public final class DiscoveryFeedPatch {
             }
         }
 
+        /** Copies pixiv's thumbnail cell (feature_commonlist_view_thumbnail): image, page count, heart. */
         final class Cell {
-            final LinearLayout root;
+            final FrameLayout root;
             final ImageView image;
-            final TextView restrict;
             final TextView pages;
-            final TextView title;
-            final TextView user;
+            final ImageView heart;
+            Work work;
 
             Cell() {
-                root = new LinearLayout(activity);
-                root.setOrientation(LinearLayout.VERTICAL);
-                FrameLayout frame = new FrameLayout(activity);
+                root = new FrameLayout(activity);
                 image = new SquareImageView(activity);
                 image.setScaleType(ImageView.ScaleType.CENTER_CROP);
                 image.setBackgroundColor(placeholder);
-                frame.addView(image, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                root.addView(image, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                         ViewGroup.LayoutParams.WRAP_CONTENT));
-                restrict = badge(0xFFFF4060);
-                frame.addView(restrict, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
-                        ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.START));
-                pages = badge(0x99000000);
-                frame.addView(pages, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
-                        ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.END));
-                root.addView(frame);
-                title = text(12, primaryText, true);
-                title.setSingleLine(true);
-                title.setPadding(dp(2), dp(4), dp(2), 0);
-                root.addView(title);
-                user = text(11, secondaryText, false);
-                user.setSingleLine(true);
-                user.setPadding(dp(2), 0, dp(2), 0);
-                root.addView(user);
-            }
 
-            TextView badge(int color) {
-                TextView view = text(10, Color.WHITE, true);
-                GradientDrawable bg = new GradientDrawable();
-                bg.setColor(color);
-                bg.setCornerRadius(dp(4));
-                view.setBackground(bg);
-                view.setPadding(dp(4), dp(1), dp(4), dp(1));
-                return view;
-            }
-
-            void bind(Work work) {
-                loadThumb(image, work.thumb);
-                if (work.xRestrict > 0 || work.ai) {
-                    String label = work.xRestrict == 2 ? "R-18G" : work.xRestrict == 1 ? "R-18" : "";
-                    if (work.ai) label = label.isEmpty() ? "AI" : label + " · AI";
-                    restrict.setText(label);
-                    restrict.setVisibility(View.VISIBLE);
-                } else {
-                    restrict.setVisibility(View.GONE);
+                pages = text(12, chipText, true);
+                pages.setBackgroundColor(chipBackground);
+                pages.setPadding(dp(8), dp(6), dp(8), dp(6));
+                pages.setGravity(Gravity.CENTER_VERTICAL);
+                if (icMultiple != 0) {
+                    android.graphics.drawable.Drawable icon = activity.getDrawable(icMultiple);
+                    if (icon != null) {
+                        icon = icon.mutate();
+                        icon.setTint(chipText);
+                        pages.setCompoundDrawablesRelativeWithIntrinsicBounds(icon, null, null, null);
+                        pages.setCompoundDrawablePadding(dp(4));
+                    }
                 }
-                if (work.pages > 1) {
-                    pages.setText("⧉ " + work.pages);
+                root.addView(pages, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.END));
+
+                heart = new ImageView(activity);
+                heart.setScaleType(ImageView.ScaleType.CENTER);
+                heart.setPadding(dp(6), dp(6), dp(6), dp(6));
+                heart.setOnClickListener(v -> {
+                    if (work != null) toggleBookmark(work);
+                });
+                root.addView(heart, new FrameLayout.LayoutParams(dp(42), dp(42), Gravity.BOTTOM | Gravity.END));
+
+                image.setOnClickListener(v -> {
+                    if (work != null) openWork(work);
+                });
+            }
+
+            void bind(Work w) {
+                work = w;
+                loadThumb(image, w.thumb);
+                if (w.pages > 1) {
+                    pages.setText(String.valueOf(w.pages));
                     pages.setVisibility(View.VISIBLE);
                 } else {
                     pages.setVisibility(View.GONE);
                 }
-                title.setText(work.title);
-                user.setText(work.user);
+                boolean liked = w.bookmarkId != null;
+                if (liked && icLiked != 0) {
+                    heart.setImageResource(icLiked);
+                    heart.setColorFilter(likeColor);
+                } else if (icLike != 0) {
+                    heart.setImageResource(icLike);
+                    heart.clearColorFilter();
+                } else {
+                    heart.setImageDrawable(null);
+                }
             }
         }
     }
