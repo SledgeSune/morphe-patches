@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-05T17:35:54",
-  "description": "## [1.5.0-dev.7](https://github.com/SledgeSune/morphe-patches/compare/v1.5.0-dev.6...v1.5.0-dev.7) (2026-12-05)\n\n### 🐛 Bug Fixes\n\n* **pixiv:** Keep each Discovery tab's list, tap a tab to go to the top, pull to refresh ([3e085ee](https://github.com/SledgeSune/morphe-patches/commit/3e085ee4b005b179fcfea8fdca2ad0fd6217647a))",
-  "download_url": "https://github.com/SledgeSune/morphe-patches/releases/download/v1.5.0-dev.7/patches-1.5.0-dev.7.mpp",
+  "created_at": "2026-12-05T17:56:10",
+  "description": "## [1.5.0-dev.8](https://github.com/SledgeSune/morphe-patches/compare/v1.5.0-dev.7...v1.5.0-dev.8) (2026-12-05)\n\n### 🐛 Bug Fixes\n\n* **pixiv:** Bookmark from the Discovery grid with the app's own sign-in ([3e388e6](https://github.com/SledgeSune/morphe-patches/commit/3e388e6467db34c5a91eb52d3286cb2b1cc574e2))",
+  "download_url": "https://github.com/SledgeSune/morphe-patches/releases/download/v1.5.0-dev.8/patches-1.5.0-dev.8.mpp",
   "signature_download_url": "",
-  "version": "1.5.0-dev.7"
+  "version": "1.5.0-dev.8"
 }

@@ -1,3 +1,9 @@
+## [1.5.0-dev.8](https://github.com/SledgeSune/morphe-patches/compare/v1.5.0-dev.7...v1.5.0-dev.8) (2026-12-05)
+
+### 🐛 Bug Fixes
+
+* **pixiv:** Bookmark from the Discovery grid with the app's own sign-in ([3e388e6](https://github.com/SledgeSune/morphe-patches/commit/3e388e6467db34c5a91eb52d3286cb2b1cc574e2))
+
 ## [1.5.0-dev.7](https://github.com/SledgeSune/morphe-patches/compare/v1.5.0-dev.6...v1.5.0-dev.7) (2026-12-05)
 
 ### 🐛 Bug Fixes
