@@ -363,22 +363,68 @@ public final class DiscoveryFeedPatch {
         interface Listener {
             /** -1 = previous tab, +1 = next tab; returns false if there is no tab that way. */
             boolean onSwipe(int direction);
+
+            /** True when the grid is scrolled to the very top, so a pull down means "refresh". */
+            boolean atTop();
+
+            void onRefresh();
         }
 
         final int slop;
+        final int pullDistance;
+        final android.widget.ProgressBar spinner;
         Listener listener;
         float downX;
         float downY;
         boolean dragging;
+        boolean pulling;
+        boolean refreshing;
         android.view.VelocityTracker velocity;
 
         SwipeFrame(Context context) {
             super(context);
             slop = android.view.ViewConfiguration.get(context).getScaledTouchSlop();
+            float density = context.getResources().getDisplayMetrics().density;
+            pullDistance = Math.round(72 * density);
+            spinner = new android.widget.ProgressBar(context);
+            spinner.setIndeterminate(true);
+            spinner.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(ACCENT));
+            int pad = Math.round(6 * density);
+            spinner.setPadding(pad, pad, pad, pad);
+            GradientDrawable circle = new GradientDrawable();
+            circle.setShape(GradientDrawable.OVAL);
+            circle.setColor(0xFFFFFFFF);
+            spinner.setBackground(circle);
+            spinner.setElevation(6 * density);
+            spinner.setVisibility(View.GONE);
+            int size = Math.round(40 * density);
+            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(size, size,
+                    Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+            lp.topMargin = Math.round(8 * density);
+            addView(spinner, lp);
+        }
+
+        /** Shows or hides the spinner; called by the page when a pull-to-refresh load ends. */
+        void setRefreshing(boolean on) {
+            refreshing = on;
+            if (on) {
+                spinner.setVisibility(View.VISIBLE);
+                spinner.setAlpha(1f);
+                spinner.animate().translationY(0).setDuration(150).start();
+            } else if (spinner.getVisibility() == View.VISIBLE) {
+                spinner.animate().alpha(0f).setDuration(200).withEndAction(() -> {
+                    spinner.setVisibility(View.GONE);
+                    spinner.setAlpha(1f);
+                }).start();
+            }
         }
 
         View content() {
-            return getChildCount() > 0 ? getChildAt(0) : null;
+            // The spinner is added in the constructor, so the grid is the second child.
+            for (int i = 0; i < getChildCount(); i++) {
+                if (getChildAt(i) != spinner) return getChildAt(i);
+            }
+            return null;
         }
 
         @Override
@@ -388,6 +434,7 @@ public final class DiscoveryFeedPatch {
                     downX = ev.getX();
                     downY = ev.getY();
                     dragging = false;
+                    pulling = false;
                     if (velocity != null) velocity.recycle();
                     velocity = android.view.VelocityTracker.obtain();
                     velocity.addMovement(ev);
@@ -398,6 +445,12 @@ public final class DiscoveryFeedPatch {
                     float dy = ev.getY() - downY;
                     if (Math.abs(dx) > slop * 2 && Math.abs(dx) > Math.abs(dy) * 2) {
                         dragging = true;
+                        return true;
+                    }
+                    if (!refreshing && dy > slop * 2 && dy > Math.abs(dx) * 2 && listener != null
+                            && listener.atTop()) {
+                        pulling = true;
+                        spinner.setVisibility(View.VISIBLE);
                         return true;
                     }
                     break;
@@ -412,6 +465,33 @@ public final class DiscoveryFeedPatch {
             View content = content();
             if (velocity != null) velocity.addMovement(ev);
             float dx = ev.getX() - downX;
+            if (pulling) {
+                float pulled = Math.max(0, (ev.getY() - downY) * 0.5f);
+                switch (ev.getActionMasked()) {
+                    case android.view.MotionEvent.ACTION_MOVE:
+                        spinner.setTranslationY(Math.min(pulled, pullDistance * 1.5f) - spinner.getHeight());
+                        spinner.setAlpha(Math.min(1f, pulled / pullDistance));
+                        spinner.setRotation(pulled * 2);
+                        return true;
+                    case android.view.MotionEvent.ACTION_UP:
+                    case android.view.MotionEvent.ACTION_CANCEL:
+                        pulling = false;
+                        if (velocity != null) {
+                            velocity.recycle();
+                            velocity = null;
+                        }
+                        if (ev.getActionMasked() == android.view.MotionEvent.ACTION_UP && pulled >= pullDistance
+                                && listener != null) {
+                            setRefreshing(true);
+                            listener.onRefresh();
+                        } else {
+                            spinner.setVisibility(View.GONE);
+                        }
+                        return true;
+                    default:
+                        return true;
+                }
+            }
             switch (ev.getActionMasked()) {
                 case android.view.MotionEvent.ACTION_MOVE:
                     if (dragging && content != null) {
@@ -446,6 +526,23 @@ public final class DiscoveryFeedPatch {
         }
     }
 
+    /** One tab's list, kept while the page is open so switching tabs doesn't reload it. */
+    static final class Feed {
+        final String mode;
+        final List<Work> works = new ArrayList<>();
+        final Set<String> seen = new HashSet<>();
+        int generation;
+        boolean loading;
+        boolean exhausted;
+        String message;
+        int firstPosition;
+        int firstTop;
+
+        Feed(String mode) {
+            this.mode = mode;
+        }
+    }
+
     static final class Page {
         final Activity activity;
         final int background;
@@ -462,12 +559,11 @@ public final class DiscoveryFeedPatch {
         final SharedPreferences prefs;
         final String userAgent;
 
-        final List<Work> works = new ArrayList<>();
-        final Set<String> seen = new HashSet<>();
+        final java.util.Map<String, Feed> feeds = new java.util.HashMap<>();
+        /** The shown tab's list (what the grid adapter reads). */
+        List<Work> works = new ArrayList<>();
         String mode;
-        int generation;
-        boolean loading;
-        boolean exhausted;
+        SwipeFrame content;
         volatile String csrf;
 
         Dialog dialog;
@@ -614,12 +710,26 @@ public final class DiscoveryFeedPatch {
             styleTabs();
             body.addView(tabRow);
 
-            SwipeFrame content = new SwipeFrame(activity);
-            content.listener = direction -> {
-                int index = java.util.Arrays.asList(MODES).indexOf(mode) + direction;
-                if (index < 0 || index >= MODES.length) return false;
-                selectMode(MODES[index]);
-                return true;
+            content = new SwipeFrame(activity);
+            content.listener = new SwipeFrame.Listener() {
+                @Override
+                public boolean onSwipe(int direction) {
+                    int index = java.util.Arrays.asList(MODES).indexOf(mode) + direction;
+                    if (index < 0 || index >= MODES.length) return false;
+                    selectMode(MODES[index]);
+                    return true;
+                }
+
+                @Override
+                public boolean atTop() {
+                    return grid.getChildCount() == 0 || grid.getFirstVisiblePosition() == 0
+                            && grid.getChildAt(0).getTop() >= grid.getPaddingTop();
+                }
+
+                @Override
+                public void onRefresh() {
+                    reload();
+                }
             };
             // pixiv's own illustration grid: 2 columns of square thumbnails, no captions.
             grid = new GridView(activity);
@@ -673,15 +783,64 @@ public final class DiscoveryFeedPatch {
             more.setOnClickListener(this::showMenu);
 
             dialog = openDialog("Discovery", body, more);
-            reload();
+            showFeed();
         }
 
+        Feed feed() {
+            Feed f = feeds.get(mode);
+            if (f == null) {
+                f = new Feed(mode);
+                feeds.put(mode, f);
+            }
+            return f;
+        }
+
+        /** Tapping the shown tab scrolls to the top; another tab switches to it, keeping each tab's place. */
         void selectMode(String m) {
-            if (m.equals(mode)) return;
+            if (m.equals(mode)) {
+                scrollToTop();
+                return;
+            }
+            Feed old = feed();
+            old.firstPosition = grid.getFirstVisiblePosition();
+            old.firstTop = grid.getChildCount() > 0 ? grid.getChildAt(0).getTop() - grid.getPaddingTop() : 0;
             mode = m;
             prefs.edit().putString("mode", m).apply();
             styleTabs();
-            reload();
+            content.setRefreshing(false);
+            showFeed();
+            Feed f = feed();
+            final int position = f.firstPosition;
+            final int top = f.firstTop;
+            grid.setSelection(position);
+            if (top != 0) grid.post(() -> grid.scrollListBy(-top));
+        }
+
+        void scrollToTop() {
+            if (grid.getFirstVisiblePosition() > 20) grid.setSelection(0);
+            else grid.smoothScrollToPosition(0);
+        }
+
+        /** Shows the current tab: its kept list, or starts loading it. */
+        void showFeed() {
+            Feed f = feed();
+            works = f.works;
+            adapter.notifyDataSetChanged();
+            if (!signedIn()) {
+                setStatus("pixiv's app hides R-18 works from its recommendations. This page shows "
+                        + "pixiv.net's Discovery feed instead, which needs a one-time sign-in to the website.", true);
+                return;
+            }
+            if (!f.works.isEmpty()) {
+                setStatus(null, false);
+            } else if (f.loading) {
+                setStatus("Loading…", false);
+            } else if (f.message != null) {
+                setStatus(f.message, f.message.startsWith("Couldn't"));
+            } else {
+                setStatus("Loading…", false);
+                loadMore();
+            }
         }
 
         void styleTabs() {
@@ -703,10 +862,10 @@ public final class DiscoveryFeedPatch {
             if (signedIn()) menu.getMenu().add(0, 4, 3, "Sign out of pixiv.net");
             menu.setOnMenuItemClickListener(item -> {
                 switch (item.getItemId()) {
-                    case 1: reload(); break;
+                    case 1: content.setRefreshing(true); reload(); break;
                     case 2: openSignIn(); break;
                     case 3: pasteCookie(); break;
-                    case 4: signOut(); csrf = null; reload(); break;
+                    case 4: signOut(); csrf = null; resetAll(); break;
                     default: break;
                 }
                 return true;
@@ -720,27 +879,41 @@ public final class DiscoveryFeedPatch {
             signInButton.setVisibility(showSignIn ? View.VISIBLE : View.GONE);
         }
 
+        /** Fresh batch for the shown tab (pull down, ⋮ → Refresh). The list is swapped when it arrives. */
         void reload() {
-            generation++;
-            works.clear();
-            seen.clear();
-            exhausted = false;
-            loading = false;
-            adapter.notifyDataSetChanged();
+            Feed f = feed();
+            f.generation++;
+            f.loading = false;
+            f.exhausted = false;
+            f.message = null;
             if (!signedIn()) {
-                setStatus("pixiv's app hides R-18 works from its recommendations. This page shows "
-                        + "pixiv.net's Discovery feed instead, which needs a one-time sign-in to the website.", true);
+                f.works.clear();
+                f.seen.clear();
+                content.setRefreshing(false);
+                showFeed();
                 return;
             }
-            setStatus("Loading…", false);
-            loadMore();
+            if (f.works.isEmpty()) setStatus("Loading…", false);
+            loadMore(true);
+        }
+
+        /** After signing in or out: forget every tab. */
+        void resetAll() {
+            feeds.clear();
+            content.setRefreshing(false);
+            showFeed();
         }
 
         void loadMore() {
-            if (loading || exhausted || !signedIn()) return;
-            loading = true;
-            final int gen = generation;
-            final String m = mode;
+            loadMore(false);
+        }
+
+        void loadMore(final boolean replace) {
+            final Feed f = feed();
+            if (f.loading || f.exhausted || !signedIn()) return;
+            f.loading = true;
+            final int gen = f.generation;
+            final String m = f.mode;
             FEED.execute(() -> {
                 List<Work> batch = null;
                 String error = null;
@@ -753,31 +926,42 @@ public final class DiscoveryFeedPatch {
                 final List<Work> result = batch;
                 final String err = error;
                 MAIN.post(() -> {
-                    if (gen != generation) return;
-                    loading = false;
+                    if (gen != f.generation) return;
+                    f.loading = false;
+                    boolean shown = feeds.get(mode) == f;
+                    if (replace && shown) content.setRefreshing(false);
                     if (result == null) {
-                        if (works.isEmpty()) setStatus("Couldn't load pixiv.net Discovery (" + err + ").\n"
-                                + "Use ⋮ → Refresh, or sign in again.", true);
-                        else Toast.makeText(activity, "Couldn't load more: " + err, Toast.LENGTH_SHORT).show();
-                        exhausted = works.isEmpty();
+                        if (f.works.isEmpty()) {
+                            f.message = "Couldn't load pixiv.net Discovery (" + err + ").\n"
+                                    + "Pull down to retry, or sign in again from ⋮.";
+                            f.exhausted = true;
+                        } else if (shown) {
+                            Toast.makeText(activity, "Couldn't load: " + err, Toast.LENGTH_SHORT).show();
+                        }
+                        if (shown) showFeed();
                         return;
+                    }
+                    if (replace) {
+                        f.works.clear();
+                        f.seen.clear();
                     }
                     int added = 0;
                     for (Work w : result) {
-                        if (seen.add(w.id)) {
-                            works.add(w);
+                        if (f.seen.add(w.id)) {
+                            f.works.add(w);
                             added++;
                         }
                     }
-                    if (added == 0) exhausted = true;
-                    adapter.notifyDataSetChanged();
-                    if (works.isEmpty()) {
-                        setStatus("r18".equals(m)
+                    if (added == 0) f.exhausted = true;
+                    if (f.works.isEmpty()) {
+                        f.message = "r18".equals(m)
                                 ? "No R-18 works. Turn on R-18 in pixiv.net → Settings → Viewing restrictions, "
-                                        + "then Refresh."
-                                : "No works found. Try Refresh.", false);
-                    } else {
-                        setStatus(null, false);
+                                        + "then pull down to refresh."
+                                : "No works found. Pull down to refresh.";
+                    }
+                    if (shown) {
+                        showFeed();
+                        if (replace) grid.setSelection(0);
                     }
                 });
             });
@@ -879,7 +1063,7 @@ public final class DiscoveryFeedPatch {
             holder[0].setOnDismissListener(d -> {
                 web.destroy();
                 csrf = null;
-                reload();
+                resetAll();
             });
             web.loadUrl(LOGIN_URL);
         }
@@ -905,7 +1089,7 @@ public final class DiscoveryFeedPatch {
                         }
                         setSession(value);
                         csrf = null;
-                        reload();
+                        resetAll();
                     })
                     .setNegativeButton("Cancel", null)
                     .show();
