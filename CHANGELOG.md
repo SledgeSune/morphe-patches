@@ -1,3 +1,9 @@
+## [1.5.0-dev.9](https://github.com/SledgeSune/morphe-patches/compare/v1.5.0-dev.8...v1.5.0-dev.9) (2026-12-05)
+
+### ✨ New Features
+
+* **pixiv:** Add a "New artists" tab to Discovery ([f0a273e](https://github.com/SledgeSune/morphe-patches/commit/f0a273e4f7e096f1772dbaeaa30c323d26008fa7))
+
 ## [1.5.0-dev.8](https://github.com/SledgeSune/morphe-patches/compare/v1.5.0-dev.7...v1.5.0-dev.8) (2026-12-05)
 
 ### 🐛 Bug Fixes
