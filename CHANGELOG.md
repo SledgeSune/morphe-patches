@@ -1,3 +1,9 @@
+## [1.5.0-dev.7](https://github.com/SledgeSune/morphe-patches/compare/v1.5.0-dev.6...v1.5.0-dev.7) (2026-12-05)
+
+### 🐛 Bug Fixes
+
+* **pixiv:** Keep each Discovery tab's list, tap a tab to go to the top, pull to refresh ([3e085ee](https://github.com/SledgeSune/morphe-patches/commit/3e085ee4b005b179fcfea8fdca2ad0fd6217647a))
+
 ## [1.5.0-dev.6](https://github.com/SledgeSune/morphe-patches/compare/v1.5.0-dev.5...v1.5.0-dev.6) (2026-12-05)
 
 ### ✨ New Features
