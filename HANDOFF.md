@@ -71,8 +71,11 @@ Compared with Forsigh/waze-patches (GPLv3, 2026-11-11): their patches only fake 
    On 2026-12-05 a hand release (dev.4) raced the Action, which ignored hand-made tags (they lacked semantic-release's
    channel notes), computed dev.1 again, pointed `patches-bundle.json` at the old dev.1 bundle and failed on the
    existing tag; the owner's Manager downloaded that old bundle. Fixed by pushing notes
-   `refs/notes/semantic-release-<tag>` = `{"channels":["dev"]}` for v1.5.0-dev.1..4 and reverting the bot commit with
-   `[skip ci]`. If a hand release is ever needed again, add that note to its tag and use `[skip ci]`.
+   `refs/notes/semantic-release-<tag>` = `{"channels":["dev"]}` for v1.5.0-dev.1..4 **on the tag's commit**
+   (`git notes --ref semantic-release-<tag> add -f -m '{"channels":["dev"]}' <tag>^{commit}` — our tags are annotated,
+   and a note on the tag object is invisible to semantic-release) and reverting the bot commits with `[skip ci]`.
+   If a hand release is ever needed again, do the same. `workflow_dispatch` runs of release.yml fail resolving the
+   `app.morphe.patches` Gradle plugin; only push runs work.
 2. **Only "Hide ads" is confirmed** on a phone. Ask the owner about the others before building on them.
 3. Issues are still enabled on the repo although the owner offers no support.
 4. ~~Waze patches were built against a beta.~~ **Resolved 2026-11-16:** verified against stable 5.27.0.1 (build
