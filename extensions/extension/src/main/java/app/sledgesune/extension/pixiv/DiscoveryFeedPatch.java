@@ -109,6 +109,7 @@ public final class DiscoveryFeedPatch {
             int icon = context.getResources().getIdentifier(
                     "feature_navigationdrawer_ic_nav_search", "drawable", context.getPackageName());
             if (icon != 0) item.setIcon(icon);
+            moveBelow(menu, item, menu.findItem(homeId));
             // Runs before pixiv's drawer listener; returning true stops it there.
             item.setOnMenuItemClickListener(clicked -> {
                 try {
@@ -121,6 +122,35 @@ public final class DiscoveryFeedPatch {
             });
         } catch (Throwable t) {
             Log.e(TAG, "addDrawerItem", t);
+        }
+    }
+
+    /**
+     * Menu.add() can only append (every pixiv row has order 0), so move the row right below Home in the menu's
+     * item list (an ArrayList field of the obfuscated MenuBuilder) and toggle its visibility, which makes the menu
+     * rebuild its visible rows from that list.
+     */
+    private static void moveBelow(Menu menu, MenuItem item, MenuItem anchor) {
+        try {
+            boolean moved = false;
+            for (Class<?> c = menu.getClass(); c != null && c != Object.class; c = c.getSuperclass()) {
+                for (java.lang.reflect.Field f : c.getDeclaredFields()) {
+                    if (f.getType() != ArrayList.class) continue;
+                    f.setAccessible(true);
+                    @SuppressWarnings("unchecked")
+                    ArrayList<Object> list = (ArrayList<Object>) f.get(menu);
+                    if (list == null || !list.contains(item) || !list.contains(anchor)) continue;
+                    list.remove(item);
+                    list.add(list.indexOf(anchor) + 1, item);
+                    moved = true;
+                }
+            }
+            if (moved) {
+                item.setVisible(false);
+                item.setVisible(true);
+            }
+        } catch (Throwable t) {
+            Log.w(TAG, "moveBelow", t);
         }
     }
 
@@ -328,6 +358,94 @@ public final class DiscoveryFeedPatch {
         }
     }
 
+    /** Lets a horizontal swipe over the grid switch tabs; vertical scrolling still goes to the grid. */
+    static final class SwipeFrame extends FrameLayout {
+        interface Listener {
+            /** -1 = previous tab, +1 = next tab; returns false if there is no tab that way. */
+            boolean onSwipe(int direction);
+        }
+
+        final int slop;
+        Listener listener;
+        float downX;
+        float downY;
+        boolean dragging;
+        android.view.VelocityTracker velocity;
+
+        SwipeFrame(Context context) {
+            super(context);
+            slop = android.view.ViewConfiguration.get(context).getScaledTouchSlop();
+        }
+
+        View content() {
+            return getChildCount() > 0 ? getChildAt(0) : null;
+        }
+
+        @Override
+        public boolean onInterceptTouchEvent(android.view.MotionEvent ev) {
+            switch (ev.getActionMasked()) {
+                case android.view.MotionEvent.ACTION_DOWN:
+                    downX = ev.getX();
+                    downY = ev.getY();
+                    dragging = false;
+                    if (velocity != null) velocity.recycle();
+                    velocity = android.view.VelocityTracker.obtain();
+                    velocity.addMovement(ev);
+                    break;
+                case android.view.MotionEvent.ACTION_MOVE:
+                    if (velocity != null) velocity.addMovement(ev);
+                    float dx = ev.getX() - downX;
+                    float dy = ev.getY() - downY;
+                    if (Math.abs(dx) > slop * 2 && Math.abs(dx) > Math.abs(dy) * 2) {
+                        dragging = true;
+                        return true;
+                    }
+                    break;
+                default:
+                    break;
+            }
+            return false;
+        }
+
+        @Override
+        public boolean onTouchEvent(android.view.MotionEvent ev) {
+            View content = content();
+            if (velocity != null) velocity.addMovement(ev);
+            float dx = ev.getX() - downX;
+            switch (ev.getActionMasked()) {
+                case android.view.MotionEvent.ACTION_MOVE:
+                    if (dragging && content != null) {
+                        content.setTranslationX(dx * 0.6f);
+                        content.setAlpha(1f - Math.min(0.5f, Math.abs(dx) / Math.max(1, getWidth())));
+                    }
+                    return true;
+                case android.view.MotionEvent.ACTION_UP:
+                case android.view.MotionEvent.ACTION_CANCEL:
+                    float vx = 0;
+                    if (velocity != null) {
+                        velocity.computeCurrentVelocity(1000);
+                        vx = velocity.getXVelocity();
+                        velocity.recycle();
+                        velocity = null;
+                    }
+                    boolean fling = Math.abs(vx) > 1200 && Math.signum(vx) == Math.signum(dx);
+                    boolean far = Math.abs(dx) > getWidth() / 4f;
+                    int direction = dx < 0 ? 1 : -1;
+                    if (dragging && content != null && ev.getActionMasked() == android.view.MotionEvent.ACTION_UP
+                            && (fling || far) && listener != null && listener.onSwipe(direction)) {
+                        // New tab slides in from the side the finger moved away from.
+                        content.setTranslationX(direction * getWidth() * 0.3f);
+                        content.setAlpha(0.4f);
+                    }
+                    if (content != null) content.animate().translationX(0).alpha(1f).setDuration(180).start();
+                    dragging = false;
+                    return true;
+                default:
+                    return true;
+            }
+        }
+    }
+
     static final class Page {
         final Activity activity;
         final int background;
@@ -486,14 +604,7 @@ public final class DiscoveryFeedPatch {
                 tab.setText(MODE_LABELS[i]);
                 tab.setGravity(Gravity.CENTER);
                 tab.setPadding(dp(16), dp(6), dp(16), dp(6));
-                tab.setOnClickListener(v -> {
-                    if (!m.equals(mode)) {
-                        mode = m;
-                        prefs.edit().putString("mode", m).apply();
-                        styleTabs();
-                        reload();
-                    }
-                });
+                tab.setOnClickListener(v -> selectMode(m));
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
                 lp.setMarginEnd(dp(8));
@@ -503,7 +614,13 @@ public final class DiscoveryFeedPatch {
             styleTabs();
             body.addView(tabRow);
 
-            FrameLayout content = new FrameLayout(activity);
+            SwipeFrame content = new SwipeFrame(activity);
+            content.listener = direction -> {
+                int index = java.util.Arrays.asList(MODES).indexOf(mode) + direction;
+                if (index < 0 || index >= MODES.length) return false;
+                selectMode(MODES[index]);
+                return true;
+            };
             // pixiv's own illustration grid: 2 columns of square thumbnails, no captions.
             grid = new GridView(activity);
             grid.setNumColumns(2);
@@ -556,6 +673,14 @@ public final class DiscoveryFeedPatch {
             more.setOnClickListener(this::showMenu);
 
             dialog = openDialog("Discovery", body, more);
+            reload();
+        }
+
+        void selectMode(String m) {
+            if (m.equals(mode)) return;
+            mode = m;
+            prefs.edit().putString("mode", m).apply();
+            styleTabs();
             reload();
         }
 
