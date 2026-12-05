@@ -1,3 +1,13 @@
+## [1.5.0-dev.6](https://github.com/SledgeSune/morphe-patches/compare/v1.5.0-dev.5...v1.5.0-dev.6) (2026-12-05)
+
+### ✨ New Features
+
+* **pixiv:** Add "Double-tap to bookmark" patch ([e7fca8c](https://github.com/SledgeSune/morphe-patches/commit/e7fca8c69ff57b41fb378fcabab4f9eae69bce61))
+
+### 🐛 Bug Fixes
+
+* **pixiv:** Put Discovery under Home in the drawer and swipe between its tabs ([0d31b2c](https://github.com/SledgeSune/morphe-patches/commit/0d31b2c849b9c05d93669c32b9f8e4bdc9f9bb60))
+
 ## [1.5.0-dev.5](https://github.com/SledgeSune/morphe-patches/compare/v1.5.0-dev.4...v1.5.0-dev.5) (2026-12-05)
 
 ### 🐛 Bug Fixes

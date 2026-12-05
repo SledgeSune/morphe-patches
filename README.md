@@ -21,7 +21,7 @@ Or add `https://github.com/SledgeSune/morphe-patches` as a patch source in Morph
 ## Patches
 
 <!-- PATCHES_START EXPANDED -->
-> **[v1.5.0-dev.5](https://github.com/SledgeSune/morphe-patches/releases/tag/v1.5.0-dev.5)**&nbsp;&nbsp;•&nbsp;&nbsp;`dev`&nbsp;&nbsp;•&nbsp;&nbsp;12 patches total
+> **[v1.5.0-dev.6](https://github.com/SledgeSune/morphe-patches/releases/tag/v1.5.0-dev.6)**&nbsp;&nbsp;•&nbsp;&nbsp;`dev`&nbsp;&nbsp;•&nbsp;&nbsp;13 patches total
 <details open>
 <summary>📦 CP&nbsp;&nbsp;•&nbsp;&nbsp;2 patches</summary>
 <br>
@@ -82,7 +82,7 @@ Or add `https://github.com/SledgeSune/morphe-patches` as a patch source in Morph
 </details>
 
 <details open>
-<summary>📦 pixiv&nbsp;&nbsp;•&nbsp;&nbsp;1 patch</summary>
+<summary>📦 pixiv&nbsp;&nbsp;•&nbsp;&nbsp;2 patches</summary>
 <br>
 
 **Package name:** `jp.pxv.android`
@@ -95,6 +95,7 @@ Or add `https://github.com/SledgeSune/morphe-patches` as a patch source in Morph
 | 💊&nbsp;Patch | 📜&nbsp;Description | ⚙️&nbsp;Options |
 |----------|----------------|-----------|
 | [Discovery feed](#discovery-feed) | Adds a Discovery page to the side drawer that shows pixiv.net's recommended works, R-18 included (All / R-18 / Safe). Needs a one-time sign-in to pixiv.net on that page and R-18 turned on in your pixiv.net settings. |  |
+| [Double-tap to bookmark](#double-tap-to-bookmark) | Double-tap a picture on a work's page to like (bookmark) it, with a heart animation. A single tap still opens the full-screen viewer, just a moment later. |  |
 
 </details>
 
