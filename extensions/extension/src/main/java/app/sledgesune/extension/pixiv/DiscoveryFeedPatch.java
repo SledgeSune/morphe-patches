@@ -74,8 +74,13 @@ public final class DiscoveryFeedPatch {
     private static final String LOGIN_URL = "https://accounts.pixiv.net/login?return_to="
             + "https%3A%2F%2Fwww.pixiv.net%2F&source=touch&view_type=page";
     private static final String PREFS = "sledgesune_discovery";
-    private static final String[] MODES = {"all", "r18", "safe"};
-    private static final String[] MODE_LABELS = {"All", "R-18", "Safe"};
+    private static final String[] MODES = {"all", "r18", "safe", "unfollowed"};
+    private static final String[] MODE_LABELS = {"All", "R-18", "Safe", "New artists"};
+    /** "New artists" is the "all" feed without artists you follow. */
+    private static final String UNFOLLOWED = "unfollowed";
+    /** Ids of the artists you follow on pixiv.net, and when they were fetched. */
+    private static volatile Set<String> followed;
+    private static volatile long followedAt;
     private static final int ACCENT = 0xFF0096FA;
 
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
@@ -203,6 +208,7 @@ public final class DiscoveryFeedPatch {
         String title;
         String user;
         String thumb;
+        String userId;
         int xRestrict;
         int pages;
         boolean ai;
@@ -271,6 +277,7 @@ public final class DiscoveryFeedPatch {
             if (w.id.isEmpty()) continue;
             w.title = o.optString("title");
             w.user = o.optString("userName");
+            w.userId = o.optString("userId");
             JSONObject urls = o.optJSONObject("urls");
             // Two columns, like pixiv's own grid: take the largest square crop available.
             w.thumb = urls != null && urls.has("540x540") ? urls.optString("540x540")
@@ -283,6 +290,39 @@ public final class DiscoveryFeedPatch {
             works.add(w);
         }
         return works;
+    }
+
+    /** Your pixiv user id: the digits before "_" in the signed-in PHPSESSID cookie. */
+    static String selfId() {
+        String c = cookies();
+        if (c == null) return null;
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("PHPSESSID=([0-9]+)_").matcher(c);
+        return m.find() ? m.group(1) : null;
+    }
+
+    /** Everyone you follow on pixiv.net, public and private, 100 per request. */
+    static Set<String> fetchFollowing(String userAgent) throws Exception {
+        String self = selfId();
+        if (self == null) throw new Exception("not signed in to pixiv.net");
+        Set<String> ids = new HashSet<>();
+        ids.add(self); // your own works aren't "new" either
+        for (String rest : new String[]{"show", "hide"}) {
+            for (int offset = 0; offset < 20000; offset += 100) {
+                JSONObject json = new JSONObject(new String(get(WEB + "ajax/user/" + self
+                        + "/following?offset=" + offset + "&limit=100&rest=" + rest + "&lang=en",
+                        userAgent, true), "UTF-8"));
+                if (json.optBoolean("error")) throw new Exception(json.optString("message", "pixiv.net error"));
+                JSONObject body = json.optJSONObject("body");
+                JSONArray users = body == null ? null : body.optJSONArray("users");
+                if (users == null || users.length() == 0) break;
+                for (int i = 0; i < users.length(); i++) {
+                    JSONObject u = users.optJSONObject(i);
+                    if (u != null && !u.optString("userId").isEmpty()) ids.add(u.optString("userId"));
+                }
+                if (offset + 100 >= body.optInt("total", 0)) break;
+            }
+        }
+        return ids;
     }
 
     private static final String APP_API = "https://app-api.pixiv.net/";
@@ -749,7 +789,10 @@ public final class DiscoveryFeedPatch {
                 tabs[i] = tab;
             }
             styleTabs();
-            body.addView(tabRow);
+            android.widget.HorizontalScrollView tabScroller = new android.widget.HorizontalScrollView(activity);
+            tabScroller.setHorizontalScrollBarEnabled(false);
+            tabScroller.addView(tabRow);
+            body.addView(tabScroller);
 
             content = new SwipeFrame(activity);
             content.listener = new SwipeFrame.Listener() {
@@ -955,11 +998,18 @@ public final class DiscoveryFeedPatch {
             f.loading = true;
             final int gen = f.generation;
             final String m = f.mode;
+            final boolean unfollowed = UNFOLLOWED.equals(m);
             FEED.execute(() -> {
                 List<Work> batch = null;
                 String error = null;
                 try {
-                    batch = fetchDiscovery(m, userAgent);
+                    // Follow list: once an hour, or on a pull-to-refresh of this tab (you may have followed someone).
+                    if (unfollowed && (followed == null || replace
+                            || System.currentTimeMillis() - followedAt > 60 * 60 * 1000L)) {
+                        followed = fetchFollowing(userAgent);
+                        followedAt = System.currentTimeMillis();
+                    }
+                    batch = fetchDiscovery(unfollowed ? "all" : m, userAgent);
                 } catch (Throwable t) {
                     Log.w(TAG, "discovery", t);
                     error = t.getMessage();
@@ -986,23 +1036,30 @@ public final class DiscoveryFeedPatch {
                         f.works.clear();
                         f.seen.clear();
                     }
+                    int fresh = 0;
                     int added = 0;
+                    Set<String> skip = unfollowed ? followed : null;
                     for (Work w : result) {
-                        if (f.seen.add(w.id)) {
-                            f.works.add(w);
-                            added++;
-                        }
+                        if (!f.seen.add(w.id)) continue;
+                        fresh++;
+                        if (skip != null && skip.contains(w.userId)) continue;
+                        f.works.add(w);
+                        added++;
                     }
-                    if (added == 0) f.exhausted = true;
+                    if (fresh == 0) f.exhausted = true;
+                    // A batch that was nearly all followed artists can't fill the screen to trigger the next one.
+                    boolean more = !f.exhausted && added < 12;
                     if (f.works.isEmpty()) {
                         f.message = "r18".equals(m)
                                 ? "No R-18 works. Turn on R-18 in pixiv.net → Settings → Viewing restrictions, "
                                         + "then pull down to refresh."
+                                : unfollowed ? "Only artists you already follow came up. Pull down to refresh."
                                 : "No works found. Pull down to refresh.";
                     }
                     if (shown) {
                         showFeed();
                         if (replace) grid.setSelection(0);
+                        if (more) MAIN.post(Page.this::loadMore);
                     }
                 });
             });
