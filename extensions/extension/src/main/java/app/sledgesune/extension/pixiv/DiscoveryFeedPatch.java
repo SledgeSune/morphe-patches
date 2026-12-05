@@ -1,0 +1,740 @@
+package app.sledgesune.extension.pixiv;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.app.Dialog;
+import android.content.Context;
+import android.content.ContextWrapper;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.res.Configuration;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
+import android.util.Log;
+import android.util.LruCache;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.Menu;
+import android.view.MenuItem;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.Window;
+import android.view.WindowManager;
+import android.webkit.CookieManager;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.AbsListView;
+import android.widget.BaseAdapter;
+import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.GridView;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.PopupMenu;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+/**
+ * "Discovery feed" patch: a drawer row that opens pixiv.net's discovery feed (R-18 included), which the app's own
+ * home feed never shows. Data comes from {@code www.pixiv.net/ajax/discovery/artworks} with a pixiv.net website
+ * session (signed in once in a WebView here). Tapping a work opens pixiv's own detail screen through its
+ * {@code https://www.pixiv.net/artworks/<id>} link handler. Every entry point falls back to doing nothing on error.
+ */
+@SuppressWarnings("unused")
+public final class DiscoveryFeedPatch {
+    private static final String TAG = "DiscoveryFeedPatch";
+    /** Menu id for our drawer row; far outside the resource id range (0x7f......). */
+    private static final int ITEM_ID = 0x0D15C0;
+    private static final String WEB = "https://www.pixiv.net/";
+    private static final String LOGIN_URL = "https://accounts.pixiv.net/login?return_to="
+            + "https%3A%2F%2Fwww.pixiv.net%2F&source=touch&view_type=page";
+    private static final String PREFS = "sledgesune_discovery";
+    private static final String[] MODES = {"all", "r18", "safe"};
+    private static final String[] MODE_LABELS = {"All", "R-18", "Safe"};
+    private static final int ACCENT = 0xFF0096FA;
+
+    private static final Handler MAIN = new Handler(Looper.getMainLooper());
+    private static final ExecutorService FEED = Executors.newSingleThreadExecutor();
+    private static final ExecutorService IMAGES = Executors.newFixedThreadPool(4);
+    private static final LruCache<String, Bitmap> THUMBS =
+            new LruCache<String, Bitmap>((int) Math.min(Runtime.getRuntime().maxMemory() / 8, 48L << 20)) {
+                @Override
+                protected int sizeOf(String key, Bitmap value) {
+                    return value.getByteCount();
+                }
+            };
+
+    private DiscoveryFeedPatch() {
+    }
+
+    // ---- Drawer hook ----------------------------------------------------------------------------------------
+
+    /** Called at the start of {@code NavigationView.setNavigationItemSelectedListener}. */
+    public static void addDrawerItem(Object navigationView) {
+        try {
+            View view = (View) navigationView;
+            Menu menu = (Menu) view.getClass().getMethod("getMenu").invoke(view);
+            if (menu == null || menu.findItem(ITEM_ID) != null) return;
+            Context context = view.getContext();
+            // Only pixiv's main drawer menu (it has the Home row), not some other NavigationView.
+            int homeId = context.getResources().getIdentifier("drawer_menu_home", "id", context.getPackageName());
+            if (homeId == 0 || menu.findItem(homeId) == null) return;
+
+            MenuItem item = menu.add(Menu.NONE, ITEM_ID, Menu.NONE, "Discovery (R-18)");
+            int icon = context.getResources().getIdentifier(
+                    "feature_navigationdrawer_ic_nav_search", "drawable", context.getPackageName());
+            if (icon != 0) item.setIcon(icon);
+            // Runs before pixiv's drawer listener; returning true stops it there.
+            item.setOnMenuItemClickListener(clicked -> {
+                try {
+                    Activity activity = findActivity(view.getContext());
+                    if (activity != null) new Page(activity).show();
+                } catch (Throwable t) {
+                    Log.e(TAG, "open page", t);
+                }
+                return true;
+            });
+        } catch (Throwable t) {
+            Log.e(TAG, "addDrawerItem", t);
+        }
+    }
+
+    private static Activity findActivity(Context context) {
+        while (context instanceof ContextWrapper) {
+            if (context instanceof Activity) return (Activity) context;
+            context = ((ContextWrapper) context).getBaseContext();
+        }
+        return null;
+    }
+
+    // ---- pixiv.net session -------------------------------------------------------------------------------------
+
+    private static String cookies() {
+        try {
+            return CookieManager.getInstance().getCookie(WEB);
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    /** A signed-in pixiv.net session id looks like {@code PHPSESSID=<user id>_<token>}. */
+    static boolean signedIn() {
+        String c = cookies();
+        if (c == null) return false;
+        for (String part : c.split(";")) {
+            String p = part.trim();
+            if (p.startsWith("PHPSESSID=") && p.matches("PHPSESSID=\\d+_.+")) return true;
+        }
+        return false;
+    }
+
+    private static void setSession(String value) {
+        CookieManager manager = CookieManager.getInstance();
+        manager.setAcceptCookie(true);
+        manager.setCookie(WEB, "PHPSESSID=" + value + "; Domain=.pixiv.net; Path=/; Secure; Max-Age=31536000");
+        manager.flush();
+    }
+
+    private static void signOut() {
+        CookieManager manager = CookieManager.getInstance();
+        manager.setCookie(WEB, "PHPSESSID=; Domain=.pixiv.net; Path=/; Max-Age=0");
+        manager.flush();
+    }
+
+    // ---- Network ---------------------------------------------------------------------------------------------
+
+    static final class Work {
+        String id;
+        String title;
+        String user;
+        String thumb;
+        int xRestrict;
+        int pages;
+        boolean ai;
+    }
+
+    private static byte[] get(String url, String userAgent, boolean withCookies) throws Exception {
+        HttpURLConnection conn = (HttpURLConnection) new URL(url).openConnection();
+        try {
+            conn.setConnectTimeout(15000);
+            conn.setReadTimeout(20000);
+            conn.setRequestProperty("Referer", WEB);
+            if (userAgent != null) conn.setRequestProperty("User-Agent", userAgent);
+            if (withCookies) {
+                String c = cookies();
+                if (c != null) conn.setRequestProperty("Cookie", c);
+                conn.setRequestProperty("Accept", "application/json");
+            }
+            int code = conn.getResponseCode();
+            if (code != 200) throw new Exception("HTTP " + code);
+            try (InputStream in = conn.getInputStream()) {
+                ByteArrayOutputStream out = new ByteArrayOutputStream();
+                byte[] buf = new byte[16384];
+                int n;
+                while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+                return out.toByteArray();
+            }
+        } finally {
+            conn.disconnect();
+        }
+    }
+
+    /** One batch from pixiv.net/discovery (random each call). */
+    static List<Work> fetchDiscovery(String mode, String userAgent) throws Exception {
+        String url = WEB + "ajax/discovery/artworks?mode=" + mode + "&limit=60&lang="
+                + Locale.getDefault().getLanguage();
+        JSONObject json = new JSONObject(new String(get(url, userAgent, true), "UTF-8"));
+        if (json.optBoolean("error")) throw new Exception(json.optString("message", "pixiv.net error"));
+        JSONObject body = json.optJSONObject("body");
+        JSONObject thumbnails = body == null ? null : body.optJSONObject("thumbnails");
+        JSONArray illusts = thumbnails == null ? null : thumbnails.optJSONArray("illust");
+        List<Work> works = new ArrayList<>();
+        if (illusts == null) return works;
+        for (int i = 0; i < illusts.length(); i++) {
+            JSONObject o = illusts.optJSONObject(i);
+            if (o == null || o.optBoolean("isMasked")) continue;
+            Work w = new Work();
+            w.id = o.optString("id");
+            if (w.id.isEmpty()) continue;
+            w.title = o.optString("title");
+            w.user = o.optString("userName");
+            JSONObject urls = o.optJSONObject("urls");
+            w.thumb = urls != null && urls.has("360x360") ? urls.optString("360x360") : o.optString("url");
+            w.xRestrict = o.optInt("xRestrict");
+            w.pages = o.optInt("pageCount", 1);
+            w.ai = o.optInt("aiType") == 2;
+            works.add(w);
+        }
+        return works;
+    }
+
+    static void loadThumb(final ImageView view, final String url) {
+        view.setTag(url);
+        Bitmap cached = url == null ? null : THUMBS.get(url);
+        view.setImageBitmap(cached);
+        if (cached != null || url == null || url.isEmpty()) return;
+        IMAGES.execute(() -> {
+            try {
+                if (!url.equals(view.getTag())) return; // scrolled away before we started
+                byte[] data = get(url, null, false);
+                BitmapFactory.Options opts = new BitmapFactory.Options();
+                opts.inPreferredConfig = Bitmap.Config.RGB_565;
+                Bitmap bitmap = BitmapFactory.decodeByteArray(data, 0, data.length, opts);
+                if (bitmap == null) return;
+                THUMBS.put(url, bitmap);
+                MAIN.post(() -> {
+                    if (url.equals(view.getTag())) view.setImageBitmap(bitmap);
+                });
+            } catch (Throwable t) {
+                Log.w(TAG, "thumb " + url + ": " + t);
+            }
+        });
+    }
+
+    // ---- Page ------------------------------------------------------------------------------------------------
+
+    /** Square image cell. */
+    static final class SquareImageView extends ImageView {
+        SquareImageView(Context context) {
+            super(context);
+        }
+
+        @Override
+        protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+            super.onMeasure(widthMeasureSpec, widthMeasureSpec);
+        }
+    }
+
+    static final class Page {
+        final Activity activity;
+        final boolean night;
+        final int background;
+        final int primaryText;
+        final int secondaryText;
+        final int placeholder;
+        final SharedPreferences prefs;
+        final String userAgent;
+
+        final List<Work> works = new ArrayList<>();
+        final Set<String> seen = new HashSet<>();
+        String mode;
+        int generation;
+        boolean loading;
+        boolean exhausted;
+
+        Dialog dialog;
+        GridView grid;
+        TextView status;
+        TextView signInButton;
+        final TextView[] tabs = new TextView[MODES.length];
+        Adapter adapter;
+
+        Page(Activity activity) {
+            this.activity = activity;
+            night = (activity.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
+                    == Configuration.UI_MODE_NIGHT_YES;
+            background = night ? 0xFF121212 : 0xFFFFFFFF;
+            primaryText = night ? 0xFFEDEDED : 0xFF1F1F1F;
+            secondaryText = night ? 0xFF9E9E9E : 0xFF707070;
+            placeholder = night ? 0xFF2A2A2A : 0xFFEDEDED;
+            prefs = activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+            mode = prefs.getString("mode", "all");
+            String ua;
+            try {
+                ua = WebSettings.getDefaultUserAgent(activity).replace("; wv", "");
+            } catch (Throwable t) {
+                ua = null;
+            }
+            userAgent = ua;
+        }
+
+        int dp(float value) {
+            return Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, value,
+                    activity.getResources().getDisplayMetrics()));
+        }
+
+        TextView text(float sizeSp, int color, boolean bold) {
+            TextView view = new TextView(activity);
+            view.setTextSize(TypedValue.COMPLEX_UNIT_SP, sizeSp);
+            view.setTextColor(color);
+            if (bold) view.setTypeface(Typeface.DEFAULT_BOLD);
+            return view;
+        }
+
+        /** Full-screen dialog with a ← / title / extra-button header. */
+        Dialog openDialog(String title, View body, View headerEnd) {
+            final Dialog d = new Dialog(activity, night
+                    ? android.R.style.Theme_DeviceDefault_NoActionBar
+                    : android.R.style.Theme_DeviceDefault_Light_NoActionBar);
+            LinearLayout root = new LinearLayout(activity);
+            root.setOrientation(LinearLayout.VERTICAL);
+            root.setBackgroundColor(background);
+            root.setOnApplyWindowInsetsListener((view, insets) -> {
+                view.setPadding(0, insets.getSystemWindowInsetTop(), 0, insets.getSystemWindowInsetBottom());
+                return insets.consumeSystemWindowInsets();
+            });
+
+            FrameLayout header = new FrameLayout(activity);
+            TextView back = text(26, primaryText, false);
+            back.setText("←");
+            back.setGravity(Gravity.CENTER);
+            back.setOnClickListener(v -> d.dismiss());
+            header.addView(back, new FrameLayout.LayoutParams(dp(56), dp(56), Gravity.START | Gravity.CENTER_VERTICAL));
+            TextView titleView = text(20, primaryText, true);
+            titleView.setText(title);
+            titleView.setSingleLine(true);
+            header.addView(titleView, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
+            if (headerEnd != null) {
+                header.addView(headerEnd, new FrameLayout.LayoutParams(dp(56), dp(56),
+                        Gravity.END | Gravity.CENTER_VERTICAL));
+            }
+            root.addView(header, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(56)));
+            root.addView(body, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+
+            d.requestWindowFeature(Window.FEATURE_NO_TITLE);
+            d.setContentView(root);
+            Window window = d.getWindow();
+            if (window != null) {
+                window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+                window.setBackgroundDrawable(new ColorDrawable(background));
+                // The sign-in page needs the keyboard; dialogs block it by default.
+                window.clearFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                        | WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM);
+                window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+                window.setStatusBarColor(background);
+                window.setNavigationBarColor(background);
+                if (!night && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    window.getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
+                }
+            }
+            d.show();
+            return d;
+        }
+
+        void show() {
+            LinearLayout body = new LinearLayout(activity);
+            body.setOrientation(LinearLayout.VERTICAL);
+
+            // Mode tabs, like pixiv.net/discovery.
+            LinearLayout tabRow = new LinearLayout(activity);
+            tabRow.setOrientation(LinearLayout.HORIZONTAL);
+            tabRow.setPadding(dp(12), 0, dp(12), dp(8));
+            for (int i = 0; i < MODES.length; i++) {
+                final String m = MODES[i];
+                TextView tab = text(14, primaryText, true);
+                tab.setText(MODE_LABELS[i]);
+                tab.setGravity(Gravity.CENTER);
+                tab.setPadding(dp(16), dp(6), dp(16), dp(6));
+                tab.setOnClickListener(v -> {
+                    if (!m.equals(mode)) {
+                        mode = m;
+                        prefs.edit().putString("mode", m).apply();
+                        styleTabs();
+                        reload();
+                    }
+                });
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                lp.setMarginEnd(dp(8));
+                tabRow.addView(tab, lp);
+                tabs[i] = tab;
+            }
+            styleTabs();
+            body.addView(tabRow);
+
+            FrameLayout content = new FrameLayout(activity);
+            grid = new GridView(activity);
+            grid.setNumColumns(3);
+            grid.setHorizontalSpacing(dp(4));
+            grid.setVerticalSpacing(dp(10));
+            grid.setPadding(dp(4), 0, dp(4), dp(8));
+            grid.setClipToPadding(false);
+            grid.setStretchMode(GridView.STRETCH_COLUMN_WIDTH);
+            adapter = new Adapter();
+            grid.setAdapter(adapter);
+            grid.setOnItemClickListener((parent, v, position, id) -> openWork(works.get(position)));
+            grid.setOnScrollListener(new AbsListView.OnScrollListener() {
+                @Override
+                public void onScrollStateChanged(AbsListView view, int scrollState) {
+                }
+
+                @Override
+                public void onScroll(AbsListView view, int first, int visible, int total) {
+                    if (total > 0 && first + visible >= total - 9) loadMore();
+                }
+            });
+            content.addView(grid, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT));
+
+            LinearLayout center = new LinearLayout(activity);
+            center.setOrientation(LinearLayout.VERTICAL);
+            center.setGravity(Gravity.CENTER_HORIZONTAL);
+            center.setPadding(dp(32), 0, dp(32), 0);
+            status = text(15, secondaryText, false);
+            status.setGravity(Gravity.CENTER);
+            center.addView(status);
+            signInButton = text(15, Color.WHITE, true);
+            signInButton.setText("Sign in to pixiv.net");
+            signInButton.setGravity(Gravity.CENTER);
+            signInButton.setPadding(dp(24), dp(12), dp(24), dp(12));
+            GradientDrawable pill = new GradientDrawable();
+            pill.setColor(ACCENT);
+            pill.setCornerRadius(dp(24));
+            signInButton.setBackground(pill);
+            signInButton.setOnClickListener(v -> openSignIn());
+            LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            blp.topMargin = dp(16);
+            center.addView(signInButton, blp);
+            content.addView(center, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
+            body.addView(content, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+
+            TextView more = text(24, primaryText, true);
+            more.setText("⋮");
+            more.setGravity(Gravity.CENTER);
+            more.setOnClickListener(this::showMenu);
+
+            dialog = openDialog("Discovery", body, more);
+            reload();
+        }
+
+        void styleTabs() {
+            for (int i = 0; i < MODES.length; i++) {
+                boolean selected = MODES[i].equals(mode);
+                GradientDrawable bg = new GradientDrawable();
+                bg.setCornerRadius(dp(18));
+                bg.setColor(selected ? (night ? 0xFFEDEDED : 0xFF1F1F1F) : placeholder);
+                tabs[i].setBackground(bg);
+                tabs[i].setTextColor(selected ? (night ? 0xFF121212 : Color.WHITE) : primaryText);
+            }
+        }
+
+        void showMenu(View anchor) {
+            PopupMenu menu = new PopupMenu(activity, anchor);
+            menu.getMenu().add(0, 1, 0, "Refresh");
+            menu.getMenu().add(0, 2, 1, signedIn() ? "Sign in again" : "Sign in to pixiv.net");
+            menu.getMenu().add(0, 3, 2, "Paste session cookie…");
+            if (signedIn()) menu.getMenu().add(0, 4, 3, "Sign out of pixiv.net");
+            menu.setOnMenuItemClickListener(item -> {
+                switch (item.getItemId()) {
+                    case 1: reload(); break;
+                    case 2: openSignIn(); break;
+                    case 3: pasteCookie(); break;
+                    case 4: signOut(); reload(); break;
+                    default: break;
+                }
+                return true;
+            });
+            menu.show();
+        }
+
+        void setStatus(String message, boolean showSignIn) {
+            status.setText(message);
+            status.setVisibility(message == null ? View.GONE : View.VISIBLE);
+            signInButton.setVisibility(showSignIn ? View.VISIBLE : View.GONE);
+        }
+
+        void reload() {
+            generation++;
+            works.clear();
+            seen.clear();
+            exhausted = false;
+            loading = false;
+            adapter.notifyDataSetChanged();
+            if (!signedIn()) {
+                setStatus("pixiv's app hides R-18 works from its recommendations. This page shows "
+                        + "pixiv.net's Discovery feed instead, which needs a one-time sign-in to the website.", true);
+                return;
+            }
+            setStatus("Loading…", false);
+            loadMore();
+        }
+
+        void loadMore() {
+            if (loading || exhausted || !signedIn()) return;
+            loading = true;
+            final int gen = generation;
+            final String m = mode;
+            FEED.execute(() -> {
+                List<Work> batch = null;
+                String error = null;
+                try {
+                    batch = fetchDiscovery(m, userAgent);
+                } catch (Throwable t) {
+                    Log.w(TAG, "discovery", t);
+                    error = t.getMessage();
+                }
+                final List<Work> result = batch;
+                final String err = error;
+                MAIN.post(() -> {
+                    if (gen != generation) return;
+                    loading = false;
+                    if (result == null) {
+                        if (works.isEmpty()) setStatus("Couldn't load pixiv.net Discovery (" + err + ").\n"
+                                + "Use ⋮ → Refresh, or sign in again.", true);
+                        else Toast.makeText(activity, "Couldn't load more: " + err, Toast.LENGTH_SHORT).show();
+                        exhausted = works.isEmpty();
+                        return;
+                    }
+                    int added = 0;
+                    for (Work w : result) {
+                        if (seen.add(w.id)) {
+                            works.add(w);
+                            added++;
+                        }
+                    }
+                    if (added == 0) exhausted = true;
+                    adapter.notifyDataSetChanged();
+                    if (works.isEmpty()) {
+                        setStatus("r18".equals(m)
+                                ? "No R-18 works. Turn on R-18 in pixiv.net → Settings → Viewing restrictions, "
+                                        + "then Refresh."
+                                : "No works found. Try Refresh.", false);
+                    } else {
+                        setStatus(null, false);
+                    }
+                });
+            });
+        }
+
+        void openWork(Work work) {
+            try {
+                Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(WEB + "artworks/" + work.id));
+                intent.setPackage(activity.getPackageName());
+                activity.startActivity(intent);
+            } catch (Throwable t) {
+                Log.e(TAG, "open work", t);
+                Toast.makeText(activity, "Couldn't open work " + work.id, Toast.LENGTH_SHORT).show();
+            }
+        }
+
+        void openSignIn() {
+            final WebView web = new WebView(activity);
+            WebSettings settings = web.getSettings();
+            settings.setJavaScriptEnabled(true);
+            settings.setDomStorageEnabled(true);
+            CookieManager.getInstance().setAcceptCookie(true);
+            CookieManager.getInstance().setAcceptThirdPartyCookies(web, true);
+            final Dialog[] holder = new Dialog[1];
+            web.setWebViewClient(new WebViewClient() {
+                @Override
+                public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                    String scheme = request.getUrl().getScheme();
+                    // Stay in the WebView; never hand pixiv:// or intent:// links to other apps.
+                    return !"https".equals(scheme) && !"http".equals(scheme);
+                }
+
+                @Override
+                public void onPageFinished(WebView view, String url) {
+                    if (holder[0] != null && signedIn()) {
+                        CookieManager.getInstance().flush();
+                        holder[0].dismiss();
+                    }
+                }
+            });
+            TextView note = text(13, secondaryText, false);
+            note.setText("Sign in with your pixiv ID / email and password. Google and Apple sign-in don't work "
+                    + "inside the app. The session is only sent to www.pixiv.net.");
+            note.setPadding(dp(16), 0, dp(16), dp(8));
+            LinearLayout box = new LinearLayout(activity);
+            box.setOrientation(LinearLayout.VERTICAL);
+            box.addView(note);
+            box.addView(web, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+            holder[0] = openDialog("pixiv.net sign-in", box, null);
+            holder[0].setOnDismissListener(d -> {
+                web.destroy();
+                reload();
+            });
+            web.loadUrl(LOGIN_URL);
+        }
+
+        void pasteCookie() {
+            final EditText input = new EditText(activity);
+            input.setHint("12345678_AbCdEf…");
+            input.setSingleLine(true);
+            FrameLayout wrap = new FrameLayout(activity);
+            wrap.setPadding(dp(20), dp(8), dp(20), 0);
+            wrap.addView(input);
+            new AlertDialog.Builder(activity)
+                    .setTitle("PHPSESSID cookie")
+                    .setMessage("From a browser signed in to pixiv.net: the value of the PHPSESSID cookie.")
+                    .setView(wrap)
+                    .setPositiveButton("Save", (d, w) -> {
+                        String value = input.getText().toString().trim();
+                        if (value.startsWith("PHPSESSID=")) value = value.substring("PHPSESSID=".length());
+                        if (!value.matches("\\d+_[A-Za-z0-9]+")) {
+                            Toast.makeText(activity, "That doesn't look like a PHPSESSID value",
+                                    Toast.LENGTH_SHORT).show();
+                            return;
+                        }
+                        setSession(value);
+                        reload();
+                    })
+                    .setNegativeButton("Cancel", null)
+                    .show();
+        }
+
+        final class Adapter extends BaseAdapter {
+            @Override
+            public int getCount() {
+                return works.size();
+            }
+
+            @Override
+            public Object getItem(int position) {
+                return works.get(position);
+            }
+
+            @Override
+            public long getItemId(int position) {
+                return position;
+            }
+
+            @Override
+            public View getView(int position, View convertView, ViewGroup parent) {
+                Cell cell;
+                if (convertView == null) {
+                    cell = new Cell();
+                    convertView = cell.root;
+                    convertView.setTag(cell);
+                } else {
+                    cell = (Cell) convertView.getTag();
+                }
+                cell.bind(works.get(position));
+                return convertView;
+            }
+        }
+
+        final class Cell {
+            final LinearLayout root;
+            final ImageView image;
+            final TextView restrict;
+            final TextView pages;
+            final TextView title;
+            final TextView user;
+
+            Cell() {
+                root = new LinearLayout(activity);
+                root.setOrientation(LinearLayout.VERTICAL);
+                FrameLayout frame = new FrameLayout(activity);
+                image = new SquareImageView(activity);
+                image.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                image.setBackgroundColor(placeholder);
+                frame.addView(image, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT));
+                restrict = badge(0xFFFF4060);
+                frame.addView(restrict, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.START));
+                pages = badge(0x99000000);
+                frame.addView(pages, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.END));
+                root.addView(frame);
+                title = text(12, primaryText, true);
+                title.setSingleLine(true);
+                title.setPadding(dp(2), dp(4), dp(2), 0);
+                root.addView(title);
+                user = text(11, secondaryText, false);
+                user.setSingleLine(true);
+                user.setPadding(dp(2), 0, dp(2), 0);
+                root.addView(user);
+            }
+
+            TextView badge(int color) {
+                TextView view = text(10, Color.WHITE, true);
+                GradientDrawable bg = new GradientDrawable();
+                bg.setColor(color);
+                bg.setCornerRadius(dp(4));
+                view.setBackground(bg);
+                view.setPadding(dp(4), dp(1), dp(4), dp(1));
+                return view;
+            }
+
+            void bind(Work work) {
+                loadThumb(image, work.thumb);
+                if (work.xRestrict > 0 || work.ai) {
+                    String label = work.xRestrict == 2 ? "R-18G" : work.xRestrict == 1 ? "R-18" : "";
+                    if (work.ai) label = label.isEmpty() ? "AI" : label + " · AI";
+                    restrict.setText(label);
+                    restrict.setVisibility(View.VISIBLE);
+                } else {
+                    restrict.setVisibility(View.GONE);
+                }
+                if (work.pages > 1) {
+                    pages.setText("⧉ " + work.pages);
+                    pages.setVisibility(View.VISIBLE);
+                } else {
+                    pages.setVisibility(View.GONE);
+                }
+                title.setText(work.title);
+                user.setText(work.user);
+            }
+        }
+    }
+}
