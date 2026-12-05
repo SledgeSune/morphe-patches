@@ -45,4 +45,18 @@ object Constants {
             AppTarget(version = null, isExperimental = true),
         )
     )
+
+    /** pixiv. APKMirror ships 6.203.0 as a single universal APK. */
+    val COMPATIBILITY_PIXIV = Compatibility(
+        name = "pixiv",
+        packageName = "jp.pxv.android",
+        apkFileType = ApkFileType.APK,
+        appIconColor = 0x0096FA,
+        targets = listOf(
+            // Version the patch was developed against.
+            AppTarget(version = "6.203.0"),
+            // Hooks only un-obfuscated Material library code, so newer versions will likely work too.
+            AppTarget(version = null, isExperimental = true),
+        )
+    )
 }
