@@ -1,3 +1,9 @@
+## [1.5.0-dev.5](https://github.com/SledgeSune/morphe-patches/compare/v1.5.0-dev.4...v1.5.0-dev.5) (2026-12-05)
+
+### 🐛 Bug Fixes
+
+* **pixiv:** Make the Discovery page look like pixiv's grid and open works directly ([f904c53](https://github.com/SledgeSune/morphe-patches/commit/f904c53730290f4df8590337311d807eae6a9f6a))
+
 ## [1.5.0-dev.4](https://github.com/SledgeSune/morphe-patches/compare/v1.4.0...v1.5.0-dev.4) (2026-12-05)
 
 ### ✨ New Features
