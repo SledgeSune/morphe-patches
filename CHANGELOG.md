@@ -1,3 +1,23 @@
+## [1.5.0](https://github.com/SledgeSune/morphe-patches/compare/v1.4.0...v1.5.0) (2026-12-06)
+
+### ✨ New Features
+
+* **pixiv:** Add "Discovery feed" patch ([0ac8409](https://github.com/SledgeSune/morphe-patches/commit/0ac8409f287181df7b3c4cb2cb55a395f6456a08))
+* **pixiv:** Add "Double-tap to bookmark" patch ([e7fca8c](https://github.com/SledgeSune/morphe-patches/commit/e7fca8c69ff57b41fb378fcabab4f9eae69bce61))
+* **pixiv:** Add "New · R-18" and "New · Safe" Discovery tabs ([69b6162](https://github.com/SledgeSune/morphe-patches/commit/69b6162fcae005dd56a29bed2119e8ea7178df58))
+* **pixiv:** Add a "New artists" tab to Discovery ([f0a273e](https://github.com/SledgeSune/morphe-patches/commit/f0a273e4f7e096f1772dbaeaa30c323d26008fa7))
+* **Waze:** Add a manual stop button for the trip timer ([28767a9](https://github.com/SledgeSune/morphe-patches/commit/28767a9746a0ba2afb03ac98a3c610a44af0054b))
+
+### 🐛 Bug Fixes
+
+* **pixiv:** Bookmark from the Discovery grid with the app's own sign-in ([3e388e6](https://github.com/SledgeSune/morphe-patches/commit/3e388e6467db34c5a91eb52d3286cb2b1cc574e2))
+* **pixiv:** Keep each Discovery tab's list, tap a tab to go to the top, pull to refresh ([3e085ee](https://github.com/SledgeSune/morphe-patches/commit/3e085ee4b005b179fcfea8fdca2ad0fd6217647a))
+* **pixiv:** Make double-tap actually like the work ([d595d48](https://github.com/SledgeSune/morphe-patches/commit/d595d4864640cde4b12ed0ed6995f4021b413d98))
+* **pixiv:** Make the Discovery page look like pixiv's grid and open works directly ([f904c53](https://github.com/SledgeSune/morphe-patches/commit/f904c53730290f4df8590337311d807eae6a9f6a))
+* **pixiv:** Put Discovery under Home in the drawer and swipe between its tabs ([0d31b2c](https://github.com/SledgeSune/morphe-patches/commit/0d31b2c849b9c05d93669c32b9f8e4bdc9f9bb60))
+* **Waze:** Remove the beta build from supported versions ([2577c85](https://github.com/SledgeSune/morphe-patches/commit/2577c854cc410079aa0580634ed476215d9f2485))
+* **Waze:** Show the stop-timer button when the drive ends ([1f99245](https://github.com/SledgeSune/morphe-patches/commit/1f9924581c04809994ccf7549527f2b99249faf8))
+
 ## [1.5.0-dev.11](https://github.com/SledgeSune/morphe-patches/compare/v1.5.0-dev.10...v1.5.0-dev.11) (2026-12-06)
 
 ### 🐛 Bug Fixes
