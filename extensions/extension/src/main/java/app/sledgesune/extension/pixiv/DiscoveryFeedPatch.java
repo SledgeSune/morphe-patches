@@ -74,9 +74,9 @@ public final class DiscoveryFeedPatch {
     private static final String LOGIN_URL = "https://accounts.pixiv.net/login?return_to="
             + "https%3A%2F%2Fwww.pixiv.net%2F&source=touch&view_type=page";
     private static final String PREFS = "sledgesune_discovery";
-    private static final String[] MODES = {"all", "r18", "safe", "unfollowed"};
-    private static final String[] MODE_LABELS = {"All", "R-18", "Safe", "New artists"};
-    /** "New artists" is the "all" feed without artists you follow. */
+    private static final String[] MODES = {"all", "r18", "safe", "unfollowed", "unfollowed_r18", "unfollowed_safe"};
+    private static final String[] MODE_LABELS = {"All", "R-18", "Safe", "New · All", "New · R-18", "New · Safe"};
+    /** The "New" tabs are the All / R-18 / Safe feeds without artists you follow. */
     private static final String UNFOLLOWED = "unfollowed";
     /** Ids of the artists you follow on pixiv.net, and when they were fetched. */
     private static volatile Set<String> followed;
@@ -998,7 +998,9 @@ public final class DiscoveryFeedPatch {
             f.loading = true;
             final int gen = f.generation;
             final String m = f.mode;
-            final boolean unfollowed = UNFOLLOWED.equals(m);
+            final boolean unfollowed = m.startsWith(UNFOLLOWED);
+            // "unfollowed" = all, "unfollowed_r18" / "unfollowed_safe" = that feed, minus followed artists.
+            final String apiMode = !unfollowed ? m : m.equals(UNFOLLOWED) ? "all" : m.substring(UNFOLLOWED.length() + 1);
             FEED.execute(() -> {
                 List<Work> batch = null;
                 String error = null;
@@ -1009,7 +1011,7 @@ public final class DiscoveryFeedPatch {
                         followed = fetchFollowing(userAgent);
                         followedAt = System.currentTimeMillis();
                     }
-                    batch = fetchDiscovery(unfollowed ? "all" : m, userAgent);
+                    batch = fetchDiscovery(apiMode, userAgent);
                 } catch (Throwable t) {
                     Log.w(TAG, "discovery", t);
                     error = t.getMessage();
@@ -1050,7 +1052,7 @@ public final class DiscoveryFeedPatch {
                     // A batch that was nearly all followed artists can't fill the screen to trigger the next one.
                     boolean more = !f.exhausted && added < 12;
                     if (f.works.isEmpty()) {
-                        f.message = "r18".equals(m)
+                        f.message = "r18".equals(apiMode)
                                 ? "No R-18 works. Turn on R-18 in pixiv.net → Settings → Viewing restrictions, "
                                         + "then pull down to refresh."
                                 : unfollowed ? "Only artists you already follow came up. Pull down to refresh."
