@@ -1,3 +1,9 @@
+## [1.5.0-dev.11](https://github.com/SledgeSune/morphe-patches/compare/v1.5.0-dev.10...v1.5.0-dev.11) (2026-12-06)
+
+### 🐛 Bug Fixes
+
+* **pixiv:** Make double-tap actually like the work ([d595d48](https://github.com/SledgeSune/morphe-patches/commit/d595d4864640cde4b12ed0ed6995f4021b413d98))
+
 ## [1.5.0-dev.10](https://github.com/SledgeSune/morphe-patches/compare/v1.5.0-dev.9...v1.5.0-dev.10) (2026-12-06)
 
 ### ✨ New Features
