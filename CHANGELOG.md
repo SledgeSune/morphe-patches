@@ -1,3 +1,9 @@
+## [1.5.0-dev.10](https://github.com/SledgeSune/morphe-patches/compare/v1.5.0-dev.9...v1.5.0-dev.10) (2026-12-06)
+
+### ✨ New Features
+
+* **pixiv:** Add "New · R-18" and "New · Safe" Discovery tabs ([69b6162](https://github.com/SledgeSune/morphe-patches/commit/69b6162fcae005dd56a29bed2119e8ea7178df58))
+
 ## [1.5.0-dev.9](https://github.com/SledgeSune/morphe-patches/compare/v1.5.0-dev.8...v1.5.0-dev.9) (2026-12-05)
 
 ### ✨ New Features
