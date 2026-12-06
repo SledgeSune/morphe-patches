@@ -1,3 +1,9 @@
+## [1.5.1-dev.1](https://github.com/SledgeSune/morphe-patches/compare/v1.5.0...v1.5.1-dev.1) (2026-12-06)
+
+### 🐛 Bug Fixes
+
+* **Pixiv:** Discovery feed description lists the New tabs, clear follow list on account change ([45e89d4](https://github.com/SledgeSune/morphe-patches/commit/45e89d4d50890d9f302cad2a63e71d4e842e36aa))
+
 ## [1.5.0](https://github.com/SledgeSune/morphe-patches/compare/v1.4.0...v1.5.0) (2026-12-06)
 
 ### ✨ New Features
