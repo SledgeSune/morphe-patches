@@ -62,8 +62,9 @@ import java.util.concurrent.Executors;
 /**
  * "Discovery feed" patch: a drawer row that opens pixiv.net's discovery feed (R-18 included), which the app's own
  * home feed never shows. Data comes from {@code www.pixiv.net/ajax/discovery/artworks} with a pixiv.net website
- * session (signed in once in a WebView here). Tapping a work opens pixiv's own detail screen through its
- * {@code https://www.pixiv.net/artworks/<id>} link handler. Every entry point falls back to doing nothing on error.
+ * session (signed in once in a WebView here). Tabs: All / R-18 / Safe, and "New" versions of each without artists
+ * you follow. Tapping a work opens pixiv's own single-work screen directly; the heart likes it through pixiv's app
+ * API with the app's own sign-in. Every entry point falls back to doing nothing on error.
  */
 @SuppressWarnings("unused")
 public final class DiscoveryFeedPatch {
@@ -218,11 +219,6 @@ public final class DiscoveryFeedPatch {
     }
 
     private static byte[] get(String url, String userAgent, boolean withCookies) throws Exception {
-        return request(url, userAgent, withCookies, null, null, null);
-    }
-
-    private static byte[] request(String url, String userAgent, boolean withCookies, String csrf,
-                                  String contentType, String body) throws Exception {
         HttpURLConnection conn = (HttpURLConnection) new URL(url).openConnection();
         try {
             conn.setConnectTimeout(15000);
@@ -233,16 +229,6 @@ public final class DiscoveryFeedPatch {
                 String c = cookies();
                 if (c != null) conn.setRequestProperty("Cookie", c);
                 conn.setRequestProperty("Accept", "application/json");
-            }
-            if (body != null) {
-                conn.setRequestMethod("POST");
-                conn.setDoOutput(true);
-                conn.setRequestProperty("Origin", "https://www.pixiv.net");
-                if (csrf != null) conn.setRequestProperty("X-CSRF-Token", csrf);
-                conn.setRequestProperty("Content-Type", contentType);
-                try (java.io.OutputStream out = conn.getOutputStream()) {
-                    out.write(body.getBytes("UTF-8"));
-                }
             }
             int code = conn.getResponseCode();
             if (code != 200) throw new Exception("HTTP " + code);
@@ -983,6 +969,7 @@ public final class DiscoveryFeedPatch {
 
         /** After signing in or out: forget every tab. */
         void resetAll() {
+            followed = null; // may be another account now
             feeds.clear();
             content.setRefreshing(false);
             showFeed();

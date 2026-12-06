@@ -12,8 +12,8 @@ private const val EXTENSION_CLASS = "Lapp/sledgesune/extension/pixiv/DiscoveryFe
  * pixiv's in-app home feed (`POST /v1/home/all`, and the older `/v1/illust/recommended?filter=for_android`) is
  * filtered by the server and has no R-18 switch. pixiv.net/discovery does include R-18 works, but needs a website
  * login. This patch adds a "Discovery" row to the side drawer that opens a page built by the extension: it signs
- * in to pixiv.net once in a WebView, reads `www.pixiv.net/ajax/discovery/artworks`, and opens a tapped work through
- * pixiv's own `https://www.pixiv.net/artworks/<id>` link handler.
+ * in to pixiv.net once in a WebView, reads `www.pixiv.net/ajax/discovery/artworks`, and opens a tapped work in
+ * pixiv's own `IllustDetailSingleActivity` (falling back to the `https://www.pixiv.net/artworks/<id>` link).
  *
  * The hook is the Material library's `NavigationView.setNavigationItemSelectedListener` (real name, kept because
  * layouts inflate the class). The row carries its own click listener, which the menu runs before pixiv's drawer
@@ -31,7 +31,7 @@ private object SetNavigationListenerFingerprint : Fingerprint(
 val discoveryFeedPatch = patch(
     name = "Discovery feed",
     description = "Adds a Discovery page to the side drawer that shows pixiv.net's recommended works, R-18 " +
-        "included (All / R-18 / Safe). Needs a one-time sign-in to pixiv.net on that page and R-18 turned on " +
+        "included (All / R-18 / Safe, plus New tabs without artists you follow). Needs a one-time sign-in to pixiv.net on that page and R-18 turned on " +
         "in your pixiv.net settings.",
     default = true,
 ) {
