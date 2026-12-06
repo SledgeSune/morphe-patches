@@ -256,6 +256,22 @@ public final class DoubleTapBookmarkPatch {
 
         /** The button shows feature_component_ic_fab_like when not liked and ..._liked when liked. */
         boolean isLiked(ImageView button) {
+            // The button holds the work (PixivIllust); its toString() keeps "isBookmarked=" through obfuscation.
+            // The icon check below can't tell: the button wraps its drawable, so it never matches.
+            for (Class<?> c = button.getClass(); c != null && c != ImageView.class; c = c.getSuperclass()) {
+                for (java.lang.reflect.Field f : c.getDeclaredFields()) {
+                    if (f.getType().isPrimitive()) continue;
+                    try {
+                        f.setAccessible(true);
+                        Object value = f.get(button);
+                        if (value == null || value instanceof View) continue;
+                        String text = value.toString();
+                        if (text.contains("isBookmarked=true")) return true;
+                        if (text.contains("isBookmarked=false")) return false;
+                    } catch (Throwable ignored) {
+                    }
+                }
+            }
             Drawable current = button.getDrawable();
             if (current == null) return false;
             Drawable.ConstantState state = current.getConstantState();
