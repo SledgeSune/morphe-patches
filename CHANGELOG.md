@@ -1,3 +1,9 @@
+## [1.7.0-dev.4](https://github.com/SledgeSune/morphe-patches/compare/v1.7.0-dev.3...v1.7.0-dev.4) (2026-12-25)
+
+### ✨ New Features
+
+* **pixiv:** Show the number of public bookmarks on profiles ([361bd47](https://github.com/SledgeSune/morphe-patches/commit/361bd4774ac3d6a8aa1f0245da8ff1b116ed2338))
+
 ## [1.7.0-dev.3](https://github.com/SledgeSune/morphe-patches/compare/v1.7.0-dev.2...v1.7.0-dev.3) (2026-12-25)
 
 ### ✨ New Features
