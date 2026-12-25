@@ -15,7 +15,7 @@ Update this file at the end of every session (`morphe-handoff` skill).
 |---|---|
 | Repo | https://github.com/SledgeSune/morphe-patches (`dev` = work, `main` = releases) |
 | Local checkout | `C:\Programs\Claude\Morphe-Patches\morphe-patches` (template reference clone next to it) |
-| Latest release | Stable **v1.5.0** (2026-12-06, Actions): adds pixiv "Discovery feed" + "Double-tap to bookmark", Waze stop-timer fix; 4 apps. Before: pre-releases v1.5.0-dev.3..11, stable v1.4.0 (2026-11-16), v1.3.0, v1.0.0 |
+| Latest release | Stable **v1.6.0** (2026-12-25, Actions; `main` fast-forwarded to `dev`): Piracola's pixiv patches with the reworked AI flagger, AI works in bookmarks, double-tap to bookmark everywhere, pixiv 6.207.0. Before: v1.5.0 (2026-12-06), v1.4.0 (2026-11-16), v1.3.0, v1.0.0 |
 | Add to Morphe | `https://morphe.software/add-source?github=SledgeSune/morphe-patches` |
 | Tested APKs | pixiv **6.207.0** (single universal `.apk`, in the parent folder) and 6.203.0 (only its dex files were kept, and only in a scratchpad). APKMirror `.apkm`: Waze **5.27.0.1** (stable, build 1030748) **and** 5.27.4.900 (beta, 1030749) — same obfuscation mapping, all fingerprints verified on both (in the parent folder). Sync.ME 4.71.2.1 (kept outside the repo). CP 2.3.0: single `.apk` ("antisplit") in the parent folder |
 | Tools | JDK 21 (Temurin), Android SDK + dexdump, jadx 1.5.6 (GUI jar only: `java -cp <jar> jadx.cli.JadxCLI`), Python 3.14, `gh` signed in as SledgeSune |
