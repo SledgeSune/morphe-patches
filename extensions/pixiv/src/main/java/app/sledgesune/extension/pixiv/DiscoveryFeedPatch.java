@@ -1264,7 +1264,14 @@ public final class DiscoveryFeedPatch {
                 root.addView(heart, new FrameLayout.LayoutParams(dp(42), dp(42), Gravity.BOTTOM | Gravity.END));
 
                 image.setOnClickListener(v -> {
-                    if (work != null) openWork(activity, work.id);
+                    final Work tapped = work;
+                    if (tapped == null) return;
+                    DoubleTapBookmarkPatch.tap(tapped.id, () -> openWork(activity, tapped.id), () -> {
+                        if (tapped.bookmarkId == null) toggleBookmark(tapped);
+                        int[] at = new int[2];
+                        root.getLocationOnScreen(at);
+                        DoubleTapBookmarkPatch.pop(root, at[0] + root.getWidth() / 2f, at[1] + root.getHeight() / 2f);
+                    });
                 });
             }
 
