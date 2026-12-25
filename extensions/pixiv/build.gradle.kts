@@ -3,6 +3,7 @@ extension {
 }
 
 android {
+    testOptions { unitTests.isReturnDefaultValues = true }
     namespace = "app.sledgesune.extension.pixiv"
 }
 

@@ -47,7 +47,10 @@ object ListSort {
     private const val MAX_WORKS = 6000
     private const val KEEP_MS = 10 * 60 * 1000L
 
-    private class Stored(val envelope: String, val works: List<JSONObject>, val at: Long = System.currentTimeMillis())
+    /** [cutShort]: loading failed on the way, so there is more than this. */
+    internal class Stored(val envelope: String, val works: List<JSONObject>, val cutShort: Boolean = false) {
+        val at = System.currentTimeMillis()
+    }
 
     private fun <V> lastFew(max: Int) = object : LinkedHashMap<String, V>(8, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, V>?) = size > max
@@ -94,7 +97,7 @@ object ListSort {
                 ?.takeIf { ListSortScreens.justOpened() && System.currentTimeMillis() - it.at < KEEP_MS }
             val stored = known ?: when (val read = readAll(chain, itemsKey)) {
                 is Response -> return read
-                else -> (read as Stored).also { synchronized(complete) { complete[address] = it } }
+                else -> (read as Stored).also { if (!it.cutShort) synchronized(complete) { complete[address] = it } }
             }
             val works = arrange(stored.works, options)
             val id = synchronized(arranged) { UUID.randomUUID().toString().also { arranged[it] = Stored(stored.envelope, works) } }
@@ -104,7 +107,7 @@ object ListSort {
     }
 
     /** The whole list, or pixiv's own answer when it isn't one (signed out, server trouble). */
-    private fun readAll(whole: Interceptor.Chain, itemsKey: String): Any {
+    internal fun readAll(whole: Interceptor.Chain, itemsKey: String): Any {
         // pixiv ends any request after 60 seconds and has no other limit: give each page its own instead.
         val call = whole.call()
         val chain = if (runCatching { call.javaClass.getMethod("timeoutEarlyExit").invoke(call) }.isFailure) whole
@@ -113,22 +116,24 @@ object ListSort {
         var envelope: String? = null
         var request = chain.request()
         var pages = 0
+        var cutShort = false
         try {
             while (true) {
-                val response = try {
-                    proceedPatiently(chain, request)
-                } catch (e: IOException) {
-                    if (envelope == null || call.isCanceled()) throw e
+                val root = try {
+                    val response = proceedPatiently(chain, request)
+                    if (!response.isSuccessful) {
+                        if (envelope == null) return response
+                        response.close()
+                        throw IOException("HTTP ${response.code}")
+                    }
+                    JSONObject(response.body!!.string())
+                } catch (e: Exception) {
+                    // OkHttp only expects IOExceptions: anything else would close the app.
+                    if (envelope == null || call.isCanceled()) throw e as? IOException ?: IOException(e)
+                    cutShort = true
                     ListSortScreens.incomplete(works.size)
                     break
                 }
-                if (!response.isSuccessful) {
-                    if (envelope == null) return response
-                    response.close()
-                    ListSortScreens.incomplete(works.size)
-                    break
-                }
-                val root = JSONObject(response.body!!.string())
                 val items = root.optJSONArray(itemsKey) ?: JSONArray()
                 for (i in 0 until items.length()) {
                     items.optJSONObject(i)?.let { works.putIfAbsent(it.optString("id"), it) }
@@ -149,7 +154,7 @@ object ListSort {
         } finally {
             ListSortScreens.progress(null)
         }
-        return Stored(envelope!!, works.values.toList())
+        return Stored(envelope!!, works.values.toList(), cutShort)
     }
 
     private fun proceedPatiently(chain: Interceptor.Chain, request: okhttp3.Request): Response {

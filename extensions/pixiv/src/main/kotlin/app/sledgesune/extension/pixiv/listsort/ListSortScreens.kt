@@ -33,6 +33,7 @@ import org.json.JSONObject
 /** The "Sort" button on profiles, work lists and bookmark lists, and which list each of those screens shows. */
 object ListSortScreens {
     private const val TAG = "ListSort"
+    private const val OWN_BOOKMARKS = "jp.pxv.android.feature.collection.mybookmark.MyBookmarkActivity"
     private const val PROFILE = "jp.pxv.android.feature.userprofile.activity.UserProfileActivity"
 
     /** pixiv's screens with such a list, and which one the button is about. */
@@ -40,7 +41,7 @@ object ListSortScreens {
         PROFILE to ListSort.WORKS,
         "jp.pxv.android.feature.userwork.activity.UserWorkActivity" to ListSort.WORKS,
         "jp.pxv.android.feature.userwork.activity.UserWorkWithoutProfileActivity" to ListSort.WORKS,
-        "jp.pxv.android.feature.collection.mybookmark.MyBookmarkActivity" to ListSort.BOOKMARKS,
+        OWN_BOOKMARKS to ListSort.BOOKMARKS,
         "jp.pxv.android.feature.collection.list.CollectionActivity" to ListSort.BOOKMARKS,
     )
     private val main = Handler(Looper.getMainLooper())
@@ -237,7 +238,15 @@ object ListSortScreens {
         fun apply(options: Options) {
             if (options == now) return
             if (options == Options()) picked.remove(key) else picked[key] = options
-            reopen(activity)
+            // Opened again, this one would forget Public/Private and its filters.
+            val refreshed = activity.javaClass.name == OWN_BOOKMARKS && try {
+                openedAt = System.currentTimeMillis()
+                refresh(activity.window.decorView)
+            } catch (t: Throwable) {
+                Log.e(TAG, "refresh", t)
+                false
+            }
+            if (refreshed) open[activity]?.let { style(activity, it) } else reopen(activity)
         }
         fun chosen() = Options(Sort.values()[sorts.checkedRadioButtonId - 1], search.text.toString().trim())
         val dialog = AlertDialog.Builder(activity)
@@ -254,7 +263,20 @@ object ListSortScreens {
         }
     }
 
-    /** Opens the same screen again in place: the only reload that works the same on all of them. */
+    /** Does what pulling down does, on every list in [view]; false if there is none. */
+    private fun refresh(view: View): Boolean {
+        val setter = view.javaClass.methods.firstOrNull { it.name == "setOnRefreshListener" && it.parameterTypes.size == 1 }
+            ?: return view is ViewGroup && (0 until view.childCount).map { refresh(view.getChildAt(it)) }.any { it }
+        val type = setter.parameterTypes[0]
+        val field = generateSequence<Class<*>>(view.javaClass) { it.superclass }
+            .flatMap { it.declaredFields.asSequence() }.first { it.type == type }
+        field.isAccessible = true
+        val listener = field.get(view) ?: return false
+        type.methods.single().apply { isAccessible = true }.invoke(listener)
+        return true
+    }
+
+    /** Opens the same screen again in place: the only reload that works on profiles too. */
     private fun reopen(activity: Activity) {
         val again = Intent(activity.intent).setFlags(0)
         // Stay on the kind of work (illustrations, manga, novels) that was picked there; pixiv keeps it here.

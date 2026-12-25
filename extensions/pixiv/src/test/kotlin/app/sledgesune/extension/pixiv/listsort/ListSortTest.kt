@@ -3,11 +3,20 @@ package app.sledgesune.extension.pixiv.listsort
 import app.sledgesune.extension.pixiv.listsort.ListSort.Options
 import app.sledgesune.extension.pixiv.listsort.ListSort.Sort
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.Call
+import okhttp3.Interceptor
+import okhttp3.Protocol
+import okhttp3.Request
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.IOException
+import java.lang.reflect.Proxy
 
 class ListSortTest {
     private fun work(id: Int, day: Int, marks: Int, title: String, tag: String, translated: String? = null) = JSONObject(
@@ -56,5 +65,42 @@ class ListSortTest {
             assertTrue(++pages <= 3)
         }
         assertEquals((1..65).toList(), seen)
+    }
+
+    private inline fun <reified T> fake(crossinline answer: (String, Array<Any?>?) -> Any?): T =
+        Proxy.newProxyInstance(T::class.java.classLoader, arrayOf(T::class.java)) { _, m, args -> answer(m.name, args) } as T
+
+    /** Reads a list whose pages have these bodies. */
+    private fun read(vararg pages: String): ListSort.Stored {
+        var asked = 0
+        val call = fake<Call> { _, _ -> false }
+        val first = Request.Builder().url("https://app-api.pixiv.net/v1/user/illusts?user_id=5").build()
+        val chain = fake<Interceptor.Chain> { name, args ->
+            when (name) {
+                "call" -> call
+                "request" -> first
+                else -> Response.Builder().request(args!![0] as Request).protocol(Protocol.HTTP_1_1).code(200).message("")
+                    .body(pages[asked++].toResponseBody()).build()
+            }
+        }
+        return ListSort.readAll(chain, "illusts") as ListSort.Stored
+    }
+
+    @Test
+    fun aBadPageKeepsWhatWasReadAndIsNotRemembered() {
+        fun page(id: Int, next: String?) = JSONObject().put("illusts", JSONArray().put(JSONObject().put("id", id)))
+            .put("next_url", next ?: JSONObject.NULL).toString()
+        val next = "https://app-api.pixiv.net/v1/user/illusts?user_id=5&offset=30"
+
+        val whole = read(page(1, next), page(2, null))
+        assertEquals(listOf(1, 2), whole.works.map { it.getInt("id") })
+        assertEquals(false, whole.cutShort)
+
+        val broken = read(page(1, next), page(2, next), "<html>maintenance</html>")
+        assertEquals(listOf(1, 2), broken.works.map { it.getInt("id") })
+        assertEquals(true, broken.cutShort)
+
+        assertThrows(IOException::class.java) { read("<html>maintenance</html>") }
+        assertEquals("never leaves pixiv", 1, read(page(1, "https://example.com/v1/user/illusts")).works.size)
     }
 }
