@@ -8,7 +8,7 @@ gets its own folder here, not a new repo. All code is written by Claude — keep
 
 **Read [HANDOFF.md](HANDOFF.md) at the start of a session** (state, how each patch hooks in, what is untested,
 open issues) and update it at the end. Workflows live in `.claude/skills/`:
-`morphe-handoff` (start/end a session), `new-morphe-patch`, `update-app-version`, `release-morphe-patches`.
+`morphe-handoff` (start/end a session), `new-morphe-patch`, `update-app-version`.
 
 ## Build
 
@@ -27,7 +27,7 @@ applies to the real APK. This applies them without running the app, and prints O
 
 ```bash
 ./gradlew tryPatches -Papk=C:/path/to/app.apk -Ppkg=jp.pxv.android -Pout=C:/scratch/out --console=plain -q
-PATH="${PATH//\"/}" ./gradlew --no-daemon :extensions:pixiv:testDebugUnitTest   # a quote in this PC's PATH breaks the test process
+PATH="${PATH//\"/}" ./gradlew --no-daemon :extensions:extension:testDebugUnitTest :extensions:pixiv:testDebugUnitTest   # a quote in this PC's PATH breaks the test process
 ```
 Only the owner can
 test on a phone — say "untested" until they report back. `python3` is a Store stub; use
@@ -62,8 +62,8 @@ version in the KDoc. Prefer one gate method (e.g. Sync.ME `PremiumAccess.isAdFre
   `chore: ...` → no release.
 - Release only when the owner asks (it's public and reaches Morphe Manager users). `release.yml` runs
   semantic-release (`.releaserc`), which writes `CHANGELOG.md`, `patches-bundle.json`, `patches-list.json` and the
-  README table between `PATCHES_START`/`PATCHES_END`. GitHub Actions is blocked on this account, so the
-  `release-morphe-patches` skill does the same by hand.
+  README table between `PATCHES_START`/`PATCHES_END`. Never release by hand:
+  every `feat`/`fix` pushed to `dev` becomes a pre-release, and fast-forwarding `main` to `dev` a full release.
 
 ## Rules
 
