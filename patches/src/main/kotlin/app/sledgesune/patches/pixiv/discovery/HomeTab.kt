@@ -1,5 +1,6 @@
 package app.sledgesune.patches.pixiv.discovery
 
+import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
@@ -9,12 +10,14 @@ import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.morphe.patcher.util.smali.ExternalLabel
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
+import com.android.tools.smali.dexlib2.builder.BuilderInstruction
 import com.android.tools.smali.dexlib2.builder.MutableMethodImplementation
 import com.android.tools.smali.dexlib2.iface.Method
 import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.Instruction
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.WideLiteralInstruction
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 import com.android.tools.smali.dexlib2.immutable.ImmutableMethod
@@ -26,6 +29,7 @@ private const val STREET = "Ljp/pxv/android/feature/home/street/StreetFragment;"
 private const val PAGER = "Landroidx/viewpager2/widget/ViewPager2;"
 private const val TABS = "Lcom/google/android/material/tabs/TabLayout;"
 private const val MODEL = "Ljp/pxv/android/data/common/remote/dto/PixivIllustApiModel;"
+private const val UNKNOWN_TAB = "Unknown home tab: "
 private const val HOME_BINDING =
     "getBinding()Ljp/pxv/android/feature/home/databinding/FeatureHomeFragmentHomeWithStreetBinding;"
 
@@ -42,14 +46,22 @@ private fun Method.elseBranch(): Int {
     }
 }
 
+/** Inserts code before the instruction at [index] that jumps to that instruction also run. */
+private fun MutableMethod.insertAtTarget(index: Int, first: String, second: String) {
+    val original = getInstruction<BuilderInstruction>(index)
+    replaceInstruction(index, first)
+    addInstruction(index + 1, second)
+    implementation!!.addInstruction(index + 2, original)
+}
+
 /**
- * Adds a fifth tab to the home screen (`d04` in 6.203.0, `u34` in 6.207.0), after Home / Illust / Manga / Novel.
- * pixiv's code only knows 0..3, so its saved tab and its ads mapping never see the new index.
+ * Adds a tab to the home screen (`d04` in 6.203.0, `u34` in 6.207.0), shown second: Home / Discovery / Illust / Manga /
+ * Novel. pixiv's code only knows its own four as 0..3, so the extension translates the number wherever it crosses over.
  */
 internal fun BytecodePatchContext.addHomeTab() {
     val home = classDefByStrings(HOME_BINDING).single().type
 
-    // The pager's adapter (`wi3` / `vm3`): five pages, the last one ours.
+    // The pager's adapter (`wi3` / `vm3`): five pages, and its else branch makes ours.
     val adapter = mutableClassDefBy(classDefBy { cls ->
         cls.methods.any { m ->
             m.name == "onBindViewHolder" && m.code.any { it.opcode == Opcode.NEW_INSTANCE && it.target == STREET }
@@ -81,6 +93,10 @@ internal fun BytecodePatchContext.addHomeTab() {
             "invoke-direct { v$register }, $FRAGMENT-><init>()V\ngoto :created",
             ExternalLabel("created", created),
         )
+        val chain = this.code.indexOfFirst {
+            it.opcode == Opcode.IF_EQZ && (it as OneRegisterInstruction).registerA == register
+        }
+        insertAtTarget(chain, "invoke-static { v$register }, $HOOKS->pixivTab(I)I", "move-result v$register")
     }
 
     // The tab names (`mm.h` / `jn.f`).
@@ -92,11 +108,17 @@ internal fun BytecodePatchContext.addHomeTab() {
         val register = (code[named] as OneRegisterInstruction).registerA
         val ready = getInstruction(named + 1)
         val other = elseBranch()
+        val index = (code.single { it.opcode == Opcode.IF_NE } as TwoRegisterInstruction).registerA
         replaceInstruction(other, "invoke-static { v$tabs }, $HOOKS->tabTitle(Ljava/lang/Object;)Ljava/lang/String;")
         addInstructionsWithLabels(
             other + 1,
             "move-result-object v$register\ngoto :ready",
             ExternalLabel("ready", ready),
+        )
+        insertAtTarget(
+            this.code.indexOfFirst { it === ready },
+            "invoke-static { v$index, v$register }, $HOOKS->tabName(ILjava/lang/String;)Ljava/lang/String;",
+            "move-result-object v$register",
         )
     }
 
@@ -107,9 +129,9 @@ internal fun BytecodePatchContext.addHomeTab() {
         addInstructionsWithLabels(
             cast + 1,
             """
-                invoke-static { p1 }, $HOOKS->onTab(I)Z
-                move-result v0
-                if-nez v0, :save
+                invoke-static { p1 }, $HOOKS->onTab(I)I
+                move-result p1
+                if-gez p1, :save
                 return-void
             """,
             ExternalLabel("save", getInstruction(cast + 1)),
@@ -123,6 +145,17 @@ internal fun BytecodePatchContext.addHomeTab() {
         val tab = (code[show] as FiveRegisterInstruction).registerD
         addInstructions(show + 1, "invoke-static { }, $HOOKS->savedTab()I\nmove-result v$tab")
         addInstructions(show, "invoke-static { v$tab }, $HOOKS->startTab(I)I\nmove-result v$tab")
+    }
+
+    // Since 6.207.0 the home screen's analytics name comes from the pager, and any other number throws.
+    classDefByStrings(UNKNOWN_TAB).forEach { cls ->
+        mutableClassDefBy(cls).methods.single { m -> m.code.any { it.target == UNKNOWN_TAB } }.apply {
+            val code = code
+            val unknown = code.indexOfFirst { it.target == UNKNOWN_TAB }
+            val read = code.subList(0, unknown).indices.filter { code[it].target == "$PAGER->getCurrentItem()I" }[0] + 1
+            val tab = (code[read] as OneRegisterInstruction).registerA
+            addInstructions(read + 1, "invoke-static { v$tab }, $HOOKS->screenTab(I)I\nmove-result v$tab")
+        }
     }
 }
 

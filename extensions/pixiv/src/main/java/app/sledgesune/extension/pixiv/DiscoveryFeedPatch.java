@@ -65,7 +65,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * "Discovery feed" patch: a fifth tab on pixiv's home screen (and a drawer row that goes there) with pixiv.net's
+ * "Discovery feed" patch: a second tab on pixiv's home screen (and a drawer row that goes there) with pixiv.net's
  * discovery feed (R-18 included), which the app's own home feed never shows. Data comes from {@code www.pixiv.net/ajax/discovery/artworks} with a pixiv.net website
  * session (signed in once in a WebView here). Tabs: All / R-18 / Safe, and "New" versions of each without artists
  * you follow. The pictures are pixiv's own thumbnail views (see {@link NativeWork}), with its heart, mutes and
@@ -80,8 +80,10 @@ public final class DiscoveryFeedPatch {
     private static final String LOGIN_URL = "https://accounts.pixiv.net/login?return_to="
             + "https%3A%2F%2Fwww.pixiv.net%2F&source=touch&view_type=page";
     private static final String PREFS = "sledgesune_discovery";
-    private static final String[] MODES = {"all", "r18", "safe", "unfollowed", "unfollowed_r18", "unfollowed_safe"};
-    private static final String[] MODE_LABELS = {"All", "R-18", "Safe", "New · All", "New · R-18", "New · Safe"};
+    private static final String[] MODES = {"all", "safe", "r18", "unfollowed", "unfollowed_safe", "unfollowed_r18"};
+    /** The buttons for {@link #MODES}: two lists, each with three ratings. */
+    private static final String[] LISTS = {"Discovery", "New"};
+    private static final String[] RATINGS = {"All", "Safe", "R-18"};
     /** The "New" tabs are the All / R-18 / Safe feeds without artists you follow. */
     private static final String UNFOLLOWED = "unfollowed";
     /** Ids of the artists you follow on pixiv.net, and when they were fetched. */
@@ -168,8 +170,32 @@ public final class DiscoveryFeedPatch {
 
     // ---- Home tab hooks ---------------------------------------------------------------------------------------
 
-    /** Our tab comes after Home / Illust / Manga / Novel. pixiv never hears about it: it can only save 0-3. */
-    private static final int TAB = 4;
+    /**
+     * Our tab is shown second. pixiv only knows its own Home / Illust / Manga / Novel as 0-3, so every tab number
+     * that passes between the pager and pixiv's code is translated. Free of Android classes so it can be tested.
+     */
+    static final class HomeTabs {
+        static final int OURS = 1;
+        private static String waiting;
+
+        /** The number pixiv knows this tab by, or -1 for ours. */
+        static int toPixiv(int shown) {
+            return shown < OURS ? shown : shown == OURS ? -1 : shown - 1;
+        }
+
+        static int toShown(int pixiv) {
+            return pixiv < OURS ? pixiv : pixiv + 1;
+        }
+
+        /** pixiv names tabs left to right in its own order: slip ours in and pass each later name one tab on. */
+        static String name(int shown, String pixivName) {
+            if (shown < OURS) return pixivName;
+            String name = shown == OURS ? "Discovery" : waiting;
+            waiting = pixivName;
+            return name;
+        }
+    }
+
     private static boolean onDiscovery;
     private static int savedTab;
     private static WeakReference<ViewGroup> tabLayout = new WeakReference<>(null);
@@ -178,11 +204,11 @@ public final class DiscoveryFeedPatch {
     private static void selectTab(int triesLeft) {
         ViewGroup tabs = tabLayout.get();
         ViewGroup strip = tabs == null || !tabs.isAttachedToWindow() ? null : (ViewGroup) tabs.getChildAt(0);
-        if (strip != null && strip.getChildCount() > TAB) strip.getChildAt(TAB).performClick();
+        if (strip != null && strip.getChildCount() > 4) strip.getChildAt(HomeTabs.OURS).performClick();
         else if (triesLeft > 0) MAIN.postDelayed(() -> selectTab(triesLeft - 1), 100);
     }
 
-    /** Called when pixiv labels our tab. */
+    /** Called when pixiv runs out of tab names, at the fifth tab. {@link #tabName} replaces the result. */
     public static String tabTitle(Object layout) {
         try {
             ViewGroup tabs = (ViewGroup) layout;
@@ -201,19 +227,34 @@ public final class DiscoveryFeedPatch {
         } catch (Throwable t) {
             Log.e(TAG, "tabTitle", t);
         }
-        return "Discovery";
+        return "";
     }
 
-    /** Called when a home tab is shown. False = it's ours, so pixiv must not save it. */
-    public static boolean onTab(int index) {
-        onDiscovery = index == TAB;
-        return !onDiscovery;
+    /** Called with the name pixiv picked for each tab. */
+    public static String tabName(int shown, String pixivName) {
+        return HomeTabs.name(shown, pixivName);
+    }
+
+    /** Called where pixiv picks the page for a tab. */
+    public static int pixivTab(int shown) {
+        return HomeTabs.toPixiv(shown);
+    }
+
+    /** Called where pixiv turns the shown tab into a screen name; ours counts as Home. */
+    public static int screenTab(int shown) {
+        return Math.max(0, HomeTabs.toPixiv(shown));
+    }
+
+    /** Called when a home tab is shown: the number pixiv should save, or -1 for ours. */
+    public static int onTab(int shown) {
+        onDiscovery = shown == HomeTabs.OURS;
+        return HomeTabs.toPixiv(shown);
     }
 
     /** Called with the tab pixiv saved, right before it is shown on a new home screen. */
     public static int startTab(int saved) {
         savedTab = saved;
-        return onDiscovery ? TAB : saved;
+        return onDiscovery ? HomeTabs.OURS : HomeTabs.toShown(saved);
     }
 
     /** Called right after that: what pixiv knows as the current tab. */
@@ -761,7 +802,8 @@ public final class DiscoveryFeedPatch {
         GridView grid;
         TextView status;
         TextView signInButton;
-        final TextView[] tabs = new TextView[MODES.length];
+        final TextView[] lists = new TextView[LISTS.length];
+        final TextView[] ratings = new TextView[RATINGS.length];
         Adapter adapter;
 
         Page(Activity activity) {
@@ -878,22 +920,24 @@ public final class DiscoveryFeedPatch {
             body.setOrientation(LinearLayout.VERTICAL);
             body.setBackgroundColor(background);
 
-            // Mode tabs, like pixiv.net/discovery.
+            // Which list, then which rating, in one row.
             LinearLayout tabRow = new LinearLayout(activity);
             tabRow.setOrientation(LinearLayout.HORIZONTAL);
-            tabRow.setPadding(dp(16), dp(12), dp(8), dp(12));
-            for (int i = 0; i < MODES.length; i++) {
-                final String m = MODES[i];
-                TextView tab = text(14, primaryText, true);
-                tab.setText(MODE_LABELS[i]);
-                tab.setGravity(Gravity.CENTER);
-                tab.setPadding(dp(16), dp(6), dp(16), dp(6));
-                tab.setOnClickListener(v -> selectMode(m));
-                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                lp.setMarginEnd(dp(8));
-                tabRow.addView(tab, lp);
-                tabs[i] = tab;
+            tabRow.setPadding(dp(12), dp(8), dp(4), dp(8));
+            for (int i = 0; i < LISTS.length; i++) {
+                final int list = i;
+                lists[i] = chip(tabRow, LISTS[i], v -> selectMode(MODES[list * RATINGS.length + modeIndex() % RATINGS.length]));
+            }
+            View divider = new View(activity);
+            divider.setBackgroundColor(placeholder);
+            LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(dp(1), dp(20));
+            dlp.gravity = Gravity.CENTER_VERTICAL;
+            dlp.setMargins(dp(4), 0, dp(10), 0);
+            tabRow.addView(divider, dlp);
+            for (int i = 0; i < RATINGS.length; i++) {
+                final int rating = i;
+                ratings[i] = chip(tabRow, RATINGS[i],
+                        v -> selectMode(MODES[modeIndex() / RATINGS.length * RATINGS.length + rating]));
             }
             styleTabs();
             android.widget.HorizontalScrollView tabScroller = new android.widget.HorizontalScrollView(activity);
@@ -907,14 +951,14 @@ public final class DiscoveryFeedPatch {
             LinearLayout bar = new LinearLayout(activity);
             bar.setGravity(Gravity.CENTER_VERTICAL);
             bar.addView(tabScroller, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-            bar.addView(more, new LinearLayout.LayoutParams(dp(48), dp(48)));
+            bar.addView(more, new LinearLayout.LayoutParams(dp(40), dp(48)));
             body.addView(bar);
 
             content = new SwipeFrame(activity);
             content.listener = new SwipeFrame.Listener() {
                 @Override
                 public boolean onSwipe(int direction) {
-                    int index = java.util.Arrays.asList(MODES).indexOf(mode) + direction;
+                    int index = modeIndex() + direction;
                     if (index < 0 || index >= MODES.length) return false;
                     selectMode(MODES[index]);
                     return true;
@@ -1055,14 +1099,33 @@ public final class DiscoveryFeedPatch {
         }
 
         void styleTabs() {
-            for (int i = 0; i < MODES.length; i++) {
-                boolean selected = MODES[i].equals(mode);
-                GradientDrawable bg = new GradientDrawable();
-                bg.setCornerRadius(dp(18));
-                bg.setColor(selected ? primaryText : placeholder);
-                tabs[i].setBackground(bg);
-                tabs[i].setTextColor(selected ? background : primaryText);
-            }
+            for (int i = 0; i < LISTS.length; i++) style(lists[i], i == modeIndex() / RATINGS.length);
+            for (int i = 0; i < RATINGS.length; i++) style(ratings[i], i == modeIndex() % RATINGS.length);
+        }
+
+        private void style(TextView chip, boolean selected) {
+            GradientDrawable bg = new GradientDrawable();
+            bg.setCornerRadius(dp(18));
+            bg.setColor(selected ? primaryText : placeholder);
+            chip.setBackground(bg);
+            chip.setTextColor(selected ? background : primaryText);
+            chip.setSelected(selected);
+        }
+
+        private TextView chip(LinearLayout row, String label, View.OnClickListener onClick) {
+            TextView chip = text(13, primaryText, true);
+            chip.setText(label);
+            chip.setPadding(dp(11), dp(6), dp(11), dp(6));
+            chip.setOnClickListener(onClick);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            lp.setMarginEnd(dp(6));
+            row.addView(chip, lp);
+            return chip;
+        }
+
+        private int modeIndex() {
+            return Math.max(0, java.util.Arrays.asList(MODES).indexOf(mode));
         }
 
         void showMenu(View anchor) {
