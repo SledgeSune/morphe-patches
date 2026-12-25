@@ -21,7 +21,7 @@ Or add `https://github.com/SledgeSune/morphe-patches` as a patch source in Morph
 ## Patches
 
 <!-- PATCHES_START EXPANDED -->
-> **[v1.7.0-dev.2](https://github.com/SledgeSune/morphe-patches/releases/tag/v1.7.0-dev.2)**&nbsp;&nbsp;•&nbsp;&nbsp;`dev`&nbsp;&nbsp;•&nbsp;&nbsp;26 patches total
+> **[v1.7.0-dev.3](https://github.com/SledgeSune/morphe-patches/releases/tag/v1.7.0-dev.3)**&nbsp;&nbsp;•&nbsp;&nbsp;`dev`&nbsp;&nbsp;•&nbsp;&nbsp;27 patches total
 <details open>
 <summary>📦 CP&nbsp;&nbsp;•&nbsp;&nbsp;2 patches</summary>
 <br>
@@ -82,7 +82,7 @@ Or add `https://github.com/SledgeSune/morphe-patches` as a patch source in Morph
 </details>
 
 <details open>
-<summary>📦 pixiv&nbsp;&nbsp;•&nbsp;&nbsp;15 patches</summary>
+<summary>📦 pixiv&nbsp;&nbsp;•&nbsp;&nbsp;16 patches</summary>
 <br>
 
 **Package name:** `jp.pxv.android`
@@ -109,6 +109,7 @@ Or add `https://github.com/SledgeSune/morphe-patches` as a patch source in Morph
 | [Pixiv Premium Features](#pixiv-premium-features) | Emulates Premium in the app. New tag and artist mutes are saved per account on this device and do not sync to other devices. |  |
 | [Pixiv Search Ranking](#pixiv-search-ranking) | Fills the Popular search tab on a free account with Pixiv's free popularity preview (about 30 illusts or novels), for both illust and novel search. Adjustable in the Pixiv-Patched page. |  |
 | [Pixiv-Patched Drawer Entry](#pixiv-patched-drawer-entry) | Adds a Pixiv-Patched item to Pixiv's home drawer. The page it opens holds the AI work display settings, the popular-search ranking and the bookmark threshold, shows the state of the other patches, and lists the browsing history kept on this device. |  |
+| [Sort and search lists](#sort-and-search-lists) | Adds a Sort & search button to profiles, an artist's works and bookmark lists: newest, oldest or most bookmarked first, and search by title, tag or artist. Long lists take a moment, because the whole list has to be read first. |  |
 
 </details>
 

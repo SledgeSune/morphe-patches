@@ -1,3 +1,9 @@
+## [1.7.0-dev.3](https://github.com/SledgeSune/morphe-patches/compare/v1.7.0-dev.2...v1.7.0-dev.3) (2026-12-25)
+
+### ✨ New Features
+
+* **pixiv:** Add "Sort and search lists" patch ([d987621](https://github.com/SledgeSune/morphe-patches/commit/d987621099dab6e7d9eb289521678699079ba5bf))
+
 ## [1.7.0-dev.2](https://github.com/SledgeSune/morphe-patches/compare/v1.7.0-dev.1...v1.7.0-dev.2) (2026-12-25)
 
 ### 🐛 Bug Fixes
