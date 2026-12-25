@@ -53,6 +53,7 @@ import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
+import java.lang.ref.WeakReference;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.util.ArrayList;
@@ -64,11 +65,11 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * "Discovery feed" patch: a drawer row that opens pixiv.net's discovery feed (R-18 included), which the app's own
- * home feed never shows. Data comes from {@code www.pixiv.net/ajax/discovery/artworks} with a pixiv.net website
+ * "Discovery feed" patch: a fifth tab on pixiv's home screen (and a drawer row that goes there) with pixiv.net's
+ * discovery feed (R-18 included), which the app's own home feed never shows. Data comes from {@code www.pixiv.net/ajax/discovery/artworks} with a pixiv.net website
  * session (signed in once in a WebView here). Tabs: All / R-18 / Safe, and "New" versions of each without artists
- * you follow. Tapping a work opens pixiv's own single-work screen directly; the heart likes it through pixiv's app
- * API with the app's own sign-in. Every entry point falls back to doing nothing on error.
+ * you follow. The pictures are pixiv's own thumbnail views (see {@link NativeWork}), with its heart, mutes and
+ * long-press menu; if those can't be built, a plain copy of them is used. Tapping one opens pixiv's work screen. Every entry point falls back to doing nothing on error.
  */
 @SuppressWarnings("unused")
 public final class DiscoveryFeedPatch {
@@ -123,10 +124,11 @@ public final class DiscoveryFeedPatch {
             // Runs before pixiv's drawer listener; returning true stops it there.
             item.setOnMenuItemClickListener(clicked -> {
                 try {
-                    Activity activity = findActivity(view.getContext());
-                    if (activity != null) new Page(activity).show();
+                    onDiscovery = true; // where a home screen that is only now being built starts
+                    menu.performIdentifierAction(homeId, 0);
+                    selectTab(30);
                 } catch (Throwable t) {
-                    Log.e(TAG, "open page", t);
+                    Log.e(TAG, "open tab", t);
                 }
                 return true;
             });
@@ -164,7 +166,62 @@ public final class DiscoveryFeedPatch {
         }
     }
 
-    private static Activity findActivity(Context context) {
+    // ---- Home tab hooks ---------------------------------------------------------------------------------------
+
+    /** Our tab comes after Home / Illust / Manga / Novel. pixiv never hears about it: it can only save 0-3. */
+    private static final int TAB = 4;
+    private static boolean onDiscovery;
+    private static int savedTab;
+    private static WeakReference<ViewGroup> tabLayout = new WeakReference<>(null);
+
+    /** Clicks our tab as soon as the home screen is there (going home can take a moment). */
+    private static void selectTab(int triesLeft) {
+        ViewGroup tabs = tabLayout.get();
+        ViewGroup strip = tabs == null || !tabs.isAttachedToWindow() ? null : (ViewGroup) tabs.getChildAt(0);
+        if (strip != null && strip.getChildCount() > TAB) strip.getChildAt(TAB).performClick();
+        else if (triesLeft > 0) MAIN.postDelayed(() -> selectTab(triesLeft - 1), 100);
+    }
+
+    /** Called when pixiv labels our tab. */
+    public static String tabTitle(Object layout) {
+        try {
+            ViewGroup tabs = (ViewGroup) layout;
+            tabLayout = new WeakReference<>(tabs);
+            // Five equal columns are too narrow for the longer names: size them by their text instead.
+            tabs.post(() -> {
+                ViewGroup strip = (ViewGroup) tabs.getChildAt(0);
+                int side = Math.round(4 * tabs.getResources().getDisplayMetrics().density);
+                for (int i = 0; strip != null && i < strip.getChildCount(); i++) {
+                    View tab = strip.getChildAt(i);
+                    tab.setPadding(side, tab.getPaddingTop(), side, tab.getPaddingBottom());
+                    tab.getLayoutParams().width = ViewGroup.LayoutParams.WRAP_CONTENT;
+                    tab.requestLayout();
+                }
+            });
+        } catch (Throwable t) {
+            Log.e(TAG, "tabTitle", t);
+        }
+        return "Discovery";
+    }
+
+    /** Called when a home tab is shown. False = it's ours, so pixiv must not save it. */
+    public static boolean onTab(int index) {
+        onDiscovery = index == TAB;
+        return !onDiscovery;
+    }
+
+    /** Called with the tab pixiv saved, right before it is shown on a new home screen. */
+    public static int startTab(int saved) {
+        savedTab = saved;
+        return onDiscovery ? TAB : saved;
+    }
+
+    /** Called right after that: what pixiv knows as the current tab. */
+    public static int savedTab() {
+        return savedTab;
+    }
+
+    static Activity findActivity(Context context) {
         while (context instanceof ContextWrapper) {
             if (context instanceof Activity) return (Activity) context;
             context = ((ContextWrapper) context).getBaseContext();
@@ -216,6 +273,8 @@ public final class DiscoveryFeedPatch {
         String userId;
         int xRestrict;
         int pages;
+        /** The same work as pixiv's own object, or null if it couldn't be built. */
+        Object nativeWork;
         /** What the AI flagger looks at. */
         WorkInfo info;
         /** Non-null when the work is bookmarked. */
@@ -285,6 +344,11 @@ public final class DiscoveryFeedPatch {
             List<String> tagNames = new ArrayList<>();
             for (int t = 0; tags != null && t < tags.length(); t++) tagNames.add(tags.optString(t));
             w.info = new WorkInfo(o.optInt("aiType"), w.userId, w.user, tagNames);
+            try {
+                w.nativeWork = NativeWork.create(NativeWork.fromWeb(o, w.thumb));
+            } catch (Throwable t) {
+                Log.w(TAG, "native work " + w.id, t);
+            }
             works.add(w);
         }
         return works;
@@ -637,7 +701,26 @@ public final class DiscoveryFeedPatch {
         }
     }
 
-    /** One tab's list, kept while the page is open so switching tabs doesn't reload it. */
+    /** Square cell around pixiv's thumbnail view. */
+    static final class SquareFrame extends FrameLayout {
+        SquareFrame(Context context) {
+            super(context);
+        }
+
+        @Override
+        protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+            super.onMeasure(widthMeasureSpec, widthMeasureSpec);
+        }
+    }
+
+    /** Set when pixiv's thumbnail view couldn't be used; the plain copy takes over. */
+    private static boolean nativeBroken;
+    /** The lists by mode, kept while pixiv runs so leaving the tab doesn't lose your place. */
+    private static final java.util.Map<String, Feed> FEEDS = new java.util.HashMap<>();
+    /** The page on screen, which gets the results of loads an earlier one started. */
+    private static Page current;
+
+    /** One tab's list. */
     static final class Feed {
         final String mode;
         final List<Work> works = new ArrayList<>();
@@ -670,13 +753,11 @@ public final class DiscoveryFeedPatch {
         final SharedPreferences prefs;
         final String userAgent;
 
-        final java.util.Map<String, Feed> feeds = new java.util.HashMap<>();
         /** The shown tab's list (what the grid adapter reads). */
         List<Work> works = new ArrayList<>();
         String mode;
         SwipeFrame content;
 
-        Dialog dialog;
         GridView grid;
         TextView status;
         TextView signInButton;
@@ -742,8 +823,8 @@ public final class DiscoveryFeedPatch {
             return view;
         }
 
-        /** Full-screen dialog with a ← / title / extra-button header. */
-        Dialog openDialog(String title, View body, View headerEnd) {
+        /** Full-screen dialog with a ← / title header. */
+        Dialog openDialog(String title, View body) {
             final Dialog d = new Dialog(activity, night
                     ? android.R.style.Theme_DeviceDefault_NoActionBar
                     : android.R.style.Theme_DeviceDefault_Light_NoActionBar);
@@ -768,10 +849,6 @@ public final class DiscoveryFeedPatch {
                     ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.START | Gravity.CENTER_VERTICAL);
             tlp.setMarginStart(dp(64));
             header.addView(titleView, tlp);
-            if (headerEnd != null) {
-                header.addView(headerEnd, new FrameLayout.LayoutParams(dp(56), dp(56),
-                        Gravity.END | Gravity.CENTER_VERTICAL));
-            }
             root.addView(header, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(56)));
             root.addView(body, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
 
@@ -796,14 +873,15 @@ public final class DiscoveryFeedPatch {
             return d;
         }
 
-        void show() {
+        View view() {
             LinearLayout body = new LinearLayout(activity);
             body.setOrientation(LinearLayout.VERTICAL);
+            body.setBackgroundColor(background);
 
             // Mode tabs, like pixiv.net/discovery.
             LinearLayout tabRow = new LinearLayout(activity);
             tabRow.setOrientation(LinearLayout.HORIZONTAL);
-            tabRow.setPadding(dp(16), 0, dp(16), dp(12));
+            tabRow.setPadding(dp(16), dp(12), dp(8), dp(12));
             for (int i = 0; i < MODES.length; i++) {
                 final String m = MODES[i];
                 TextView tab = text(14, primaryText, true);
@@ -821,7 +899,16 @@ public final class DiscoveryFeedPatch {
             android.widget.HorizontalScrollView tabScroller = new android.widget.HorizontalScrollView(activity);
             tabScroller.setHorizontalScrollBarEnabled(false);
             tabScroller.addView(tabRow);
-            body.addView(tabScroller);
+            TextView more = text(22, primaryText, true);
+            more.setText("⋮");
+            more.setContentDescription("Discovery options");
+            more.setGravity(Gravity.CENTER);
+            more.setOnClickListener(this::showMenu);
+            LinearLayout bar = new LinearLayout(activity);
+            bar.setGravity(Gravity.CENTER_VERTICAL);
+            bar.addView(tabScroller, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+            bar.addView(more, new LinearLayout.LayoutParams(dp(48), dp(48)));
+            body.addView(bar);
 
             content = new SwipeFrame(activity);
             content.listener = new SwipeFrame.Listener() {
@@ -850,6 +937,8 @@ public final class DiscoveryFeedPatch {
             grid.setHorizontalSpacing(dp(4));
             grid.setVerticalSpacing(dp(4));
             grid.setStretchMode(GridView.STRETCH_COLUMN_WIDTH);
+            grid.setScrollContainer(true);
+            grid.setNestedScrollingEnabled(true); // pixiv's toolbar scrolls away with it, as on the other tabs
             grid.setSelector(new ColorDrawable(Color.TRANSPARENT));
             adapter = new Adapter();
             grid.setAdapter(adapter);
@@ -890,20 +979,35 @@ public final class DiscoveryFeedPatch {
                     ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
             body.addView(content, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
 
-            TextView more = text(22, primaryText, true);
-            more.setText("⋮");
-            more.setGravity(Gravity.CENTER);
-            more.setOnClickListener(this::showMenu);
-
-            dialog = openDialog("Discovery", body, more);
+            current = this;
             showFeed();
+            restorePlace();
+            return body;
+        }
+
+        /** The tab's view is going away; the lists stay. */
+        void close() {
+            savePlace();
+            if (current == this) current = null;
+        }
+
+        void savePlace() {
+            Feed f = feed();
+            f.firstPosition = grid.getFirstVisiblePosition();
+            f.firstTop = grid.getChildCount() > 0 ? grid.getChildAt(0).getTop() - grid.getPaddingTop() : 0;
+        }
+
+        void restorePlace() {
+            final int top = feed().firstTop;
+            grid.setSelection(feed().firstPosition);
+            if (top != 0) grid.post(() -> grid.scrollListBy(-top));
         }
 
         Feed feed() {
-            Feed f = feeds.get(mode);
+            Feed f = FEEDS.get(mode);
             if (f == null) {
                 f = new Feed(mode);
-                feeds.put(mode, f);
+                FEEDS.put(mode, f);
             }
             return f;
         }
@@ -914,19 +1018,13 @@ public final class DiscoveryFeedPatch {
                 scrollToTop();
                 return;
             }
-            Feed old = feed();
-            old.firstPosition = grid.getFirstVisiblePosition();
-            old.firstTop = grid.getChildCount() > 0 ? grid.getChildAt(0).getTop() - grid.getPaddingTop() : 0;
+            savePlace();
             mode = m;
             prefs.edit().putString("mode", m).apply();
             styleTabs();
             content.setRefreshing(false);
             showFeed();
-            Feed f = feed();
-            final int position = f.firstPosition;
-            final int top = f.firstTop;
-            grid.setSelection(position);
-            if (top != 0) grid.post(() -> grid.scrollListBy(-top));
+            restorePlace();
         }
 
         void scrollToTop() {
@@ -940,7 +1038,7 @@ public final class DiscoveryFeedPatch {
             works = f.works;
             adapter.notifyDataSetChanged();
             if (!signedIn()) {
-                setStatus("pixiv's app hides R-18 works from its recommendations. This page shows "
+                setStatus("pixiv's app hides R-18 works from its recommendations. This tab shows "
                         + "pixiv.net's Discovery feed instead, which needs a one-time sign-in to the website.", true);
                 return;
             }
@@ -1013,7 +1111,7 @@ public final class DiscoveryFeedPatch {
         /** After signing in or out: forget every tab. */
         void resetAll() {
             followed = null; // may be another account now
-            feeds.clear();
+            FEEDS.clear();
             content.setRefreshing(false);
             showFeed();
         }
@@ -1051,8 +1149,9 @@ public final class DiscoveryFeedPatch {
                 MAIN.post(() -> {
                     if (gen != f.generation) return;
                     f.loading = false;
-                    boolean shown = feeds.get(mode) == f;
-                    if (replace && shown) content.setRefreshing(false);
+                    final Page page = current;
+                    boolean shown = page != null && FEEDS.get(page.mode) == f;
+                    if (replace && shown) page.content.setRefreshing(false);
                     if (result == null) {
                         if (f.works.isEmpty()) {
                             f.message = "Couldn't load pixiv.net Discovery (" + err + ").\n"
@@ -1061,7 +1160,7 @@ public final class DiscoveryFeedPatch {
                         } else if (shown) {
                             Toast.makeText(activity, "Couldn't load: " + err, Toast.LENGTH_SHORT).show();
                         }
-                        if (shown) showFeed();
+                        if (shown) page.showFeed();
                         return;
                     }
                     if (replace) {
@@ -1091,9 +1190,9 @@ public final class DiscoveryFeedPatch {
                                 : "No works found. Pull down to refresh.";
                     }
                     if (shown) {
-                        showFeed();
-                        if (replace) grid.setSelection(0);
-                        if (more) MAIN.post(Page.this::loadMore);
+                        page.showFeed();
+                        if (replace) page.grid.setSelection(0);
+                        if (more) MAIN.post(page::loadMore);
                     }
                 });
             });
@@ -1158,7 +1257,7 @@ public final class DiscoveryFeedPatch {
             box.setOrientation(LinearLayout.VERTICAL);
             box.addView(note);
             box.addView(web, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
-            holder[0] = openDialog("pixiv.net sign-in", box, null);
+            holder[0] = openDialog("pixiv.net sign-in", box);
             holder[0].setOnDismissListener(d -> {
                 web.destroy();
                 resetAll();
@@ -1209,9 +1308,27 @@ public final class DiscoveryFeedPatch {
             }
 
             @Override
+            public int getViewTypeCount() {
+                return 2;
+            }
+
+            @Override
+            public int getItemViewType(int position) {
+                return nativeBroken || works.get(position).nativeWork == null ? 0 : 1;
+            }
+
+            @Override
             public View getView(int position, View convertView, ViewGroup parent) {
+                if (getItemViewType(position) == 1) {
+                    try {
+                        return nativeCell(works.get(position), convertView);
+                    } catch (Throwable t) {
+                        Log.e(TAG, "native thumbnail", t);
+                        nativeBroken = true;
+                    }
+                }
                 Cell cell;
-                if (convertView == null) {
+                if (convertView == null || !(convertView.getTag() instanceof Cell)) {
                     cell = new Cell();
                     convertView = cell.root;
                     convertView.setTag(cell);
@@ -1223,7 +1340,45 @@ public final class DiscoveryFeedPatch {
             }
         }
 
-        /** Copies pixiv's thumbnail cell (feature_commonlist_view_thumbnail): image, page count, heart. */
+        /** pixiv's own thumbnail view. Its heart, and the double tap, work as on every other pixiv list. */
+        View nativeCell(Work work, View old) throws Exception {
+            SquareFrame root = old instanceof SquareFrame ? (SquareFrame) old : new SquareFrame(activity);
+            if (root.getChildCount() == 0) {
+                root.addView(NativeWork.thumbnail(activity), new FrameLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            }
+            View thumbnail = root.getChildAt(0);
+            NativeWork.bind(thumbnail, work.nativeWork);
+            thumbnail.setOnClickListener(v -> openWork(activity, work.id));
+            thumbnail.setOnLongClickListener(v -> {
+                showWorkMenu(v, work.id);
+                return true;
+            });
+            return root;
+        }
+
+        /** Saving needs the original files, which pixiv.net's list doesn't have: ask the app API for the full work. */
+        void showWorkMenu(View thumbnail, String id) {
+            IMAGES.execute(() -> {
+                try {
+                    Object work = NativeWork.create(new JSONObject(
+                            appApi(activity, "GET", "v1/illust/detail?illust_id=" + id, null)).getJSONObject("illust"));
+                    MAIN.post(() -> {
+                        try {
+                            if (thumbnail.isAttachedToWindow()) NativeWork.showMenu(thumbnail, work);
+                        } catch (Throwable t) {
+                            Log.e(TAG, "menu", t);
+                        }
+                    });
+                } catch (Throwable t) {
+                    Log.w(TAG, "menu", t);
+                    MAIN.post(() -> Toast.makeText(activity, "Couldn't open the menu: " + t.getMessage(),
+                            Toast.LENGTH_SHORT).show());
+                }
+            });
+        }
+
+        /** Plain copy of pixiv's thumbnail cell (feature_commonlist_view_thumbnail): image, page count, heart. */
         final class Cell {
             final FrameLayout root;
             final ImageView image;
