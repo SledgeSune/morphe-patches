@@ -37,7 +37,7 @@ val doubleTapBookmarkPatch = patch(
 ) {
     compatibleWith(COMPATIBILITY_PIXIV)
 
-    extendWith("extensions/extension.mpe")
+    extendWith("extensions/pixiv.mpe")
 
     execute {
         // Wraps the window's touch dispatch before the activity sets itself up.

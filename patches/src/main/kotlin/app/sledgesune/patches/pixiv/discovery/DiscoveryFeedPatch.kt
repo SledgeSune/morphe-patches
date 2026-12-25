@@ -37,7 +37,7 @@ val discoveryFeedPatch = patch(
 ) {
     compatibleWith(COMPATIBILITY_PIXIV)
 
-    extendWith("extensions/extension.mpe")
+    extendWith("extensions/pixiv.mpe")
 
     execute {
         // Runs every time a screen wires up its drawer; the extension adds the row once per menu.

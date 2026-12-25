@@ -118,6 +118,14 @@ in `~/.gradle/gradle.properties`.
 
 The bundle ends up in `patches/build/libs/patches-*.mpp`. Load it in Morphe Manager or Morphe Desktop.
 
+## Credits
+
+- [Piracola/Pixiv-Patched](https://github.com/Piracola/Pixiv-Patched) (GPL-3.0): every pixiv patch except "Discovery
+  feed" and "Double-tap to bookmark". Copied from v1.9.4 on 2026-12-25 and modified since; the AI flagger is largely
+  rewritten. Please don't report problems with this version to them.
+- [RookieEnough/De-Vanced](https://github.com/RookieEnough/De-Vanced) (GPL-3.0): the popular search unlock and
+  interstitial ad blocking inside those patches.
+
 ## License
 
 [GPLv3](LICENSE). Built from the [Morphe patches template](https://github.com/MorpheApp/morphe-patches-template).

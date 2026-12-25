@@ -1,5 +1,9 @@
 package app.sledgesune.extension.pixiv;
 
+import app.sledgesune.extension.pixiv.aiflag.AiDetectionHelper;
+import app.sledgesune.extension.pixiv.aiflag.AiFilterConfig;
+import app.sledgesune.extension.pixiv.aiflag.AiUiHelper;
+import app.sledgesune.extension.pixiv.aiflag.WorkInfo;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.Dialog;
@@ -212,7 +216,8 @@ public final class DiscoveryFeedPatch {
         String userId;
         int xRestrict;
         int pages;
-        boolean ai;
+        /** What the AI flagger looks at. */
+        WorkInfo info;
         /** Non-null when the work is bookmarked. */
         String bookmarkId;
         boolean bookmarkBusy;
@@ -272,7 +277,10 @@ public final class DiscoveryFeedPatch {
             w.bookmarkId = bookmark == null ? null : bookmark.optString("id", null);
             w.xRestrict = o.optInt("xRestrict");
             w.pages = o.optInt("pageCount", 1);
-            w.ai = o.optInt("aiType") == 2;
+            JSONArray tags = o.optJSONArray("tags");
+            List<String> tagNames = new ArrayList<>();
+            for (int t = 0; tags != null && t < tags.length(); t++) tagNames.add(tags.optString(t));
+            w.info = new WorkInfo(o.optInt("aiType"), w.userId, w.user, tagNames);
             works.add(w);
         }
         return works;
@@ -1028,10 +1036,12 @@ public final class DiscoveryFeedPatch {
                     int fresh = 0;
                     int added = 0;
                     Set<String> skip = unfollowed ? followed : null;
+                    boolean hideAi = AiFilterConfig.getHideCompletely(activity);
                     for (Work w : result) {
                         if (!f.seen.add(w.id)) continue;
                         fresh++;
                         if (skip != null && skip.contains(w.userId)) continue;
+                        if (hideAi && AiDetectionHelper.isFlagged(activity, w.info)) continue;
                         f.works.add(w);
                         added++;
                     }
@@ -1249,6 +1259,7 @@ public final class DiscoveryFeedPatch {
             void bind(Work w) {
                 work = w;
                 loadThumb(image, w.thumb);
+                AiUiHelper.onWebThumbnailBound(root, w.info);
                 if (w.pages > 1) {
                     pages.setText(String.valueOf(w.pages));
                     pages.setVisibility(View.VISIBLE);
