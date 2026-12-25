@@ -53,9 +53,8 @@ object Constants {
         apkFileType = ApkFileType.APK,
         appIconColor = 0x0096FA,
         targets = listOf(
-            // Every patch applies cleanly to both (gradlew tryPatches).
+            // Every patch applies cleanly (gradlew tryPatches).
             AppTarget(version = "6.207.0"),
-            AppTarget(version = "6.203.0"),
             AppTarget(version = null, isExperimental = true),
         )
     )

@@ -461,7 +461,7 @@ public final class DiscoveryFeedPatch {
         try {
             version = context.getPackageManager().getPackageInfo(context.getPackageName(), 0).versionName;
         } catch (Throwable t) {
-            version = "6.203.0";
+            version = "6.207.0";
         }
         HttpURLConnection conn = (HttpURLConnection) new URL(APP_API + path).openConnection();
         try {
