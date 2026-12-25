@@ -1,3 +1,9 @@
+## [1.6.0-dev.2](https://github.com/SledgeSune/morphe-patches/compare/v1.6.0-dev.1...v1.6.0-dev.2) (2026-12-25)
+
+### ✨ New Features
+
+* **pixiv:** Find and remove AI works in your bookmarks ([2497085](https://github.com/SledgeSune/morphe-patches/commit/249708529bbe354e7cf5b3dd16c67ceaffb447d9))
+
 ## [1.6.0-dev.1](https://github.com/SledgeSune/morphe-patches/compare/v1.5.1-dev.1...v1.6.0-dev.1) (2026-12-25)
 
 ### ✨ New Features
