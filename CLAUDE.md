@@ -64,6 +64,7 @@ version in the KDoc. Prefer one gate method (e.g. Sync.ME `PremiumAccess.isAdFre
   semantic-release (`.releaserc`), which writes `CHANGELOG.md`, `patches-bundle.json`, `patches-list.json` and the
   README table between `PATCHES_START`/`PATCHES_END`. Never release by hand:
   every `feat`/`fix` pushed to `dev` becomes a pre-release, and fast-forwarding `main` to `dev` a full release.
+  If the tip of `dev` is the bot's `[skip ci]` commit, the push starts nothing: `gh workflow run release.yml --ref main`.
 
 ## Rules
 
