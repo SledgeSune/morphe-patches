@@ -1,3 +1,15 @@
+## [1.7.0](https://github.com/SledgeSune/morphe-patches/compare/v1.6.0...v1.7.0) (2026-12-25)
+
+### ✨ New Features
+
+* **pixiv:** Add "Sort and search lists" patch ([d987621](https://github.com/SledgeSune/morphe-patches/commit/d987621099dab6e7d9eb289521678699079ba5bf))
+* **pixiv:** Make Discovery a tab on the home screen ([95193cf](https://github.com/SledgeSune/morphe-patches/commit/95193cfa430231fd5c2f4bc0783ef486e088fb1a))
+* **pixiv:** Show the number of public bookmarks on profiles ([361bd47](https://github.com/SledgeSune/morphe-patches/commit/361bd4774ac3d6a8aa1f0245da8ff1b116ed2338))
+
+### 🐛 Bug Fixes
+
+* **pixiv:** Make Discovery the second home tab and condense its buttons ([a37968e](https://github.com/SledgeSune/morphe-patches/commit/a37968e9afc9f6536e4f48d050d1ddbbe952fb0e))
+
 ## [1.7.0-dev.4](https://github.com/SledgeSune/morphe-patches/compare/v1.7.0-dev.3...v1.7.0-dev.4) (2026-12-25)
 
 ### ✨ New Features

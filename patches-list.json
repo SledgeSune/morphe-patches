@@ -1,6 +1,6 @@
 {
   "NOTE": "Do NOT manually edit this file. This file is automatically updated when semantic release (release.yml) runs. Manually editing this file can break your releases and break third party tools that use this file.",
-  "version": "1.7.0-dev.4",
+  "version": "1.7.0",
   "patches": [
     {
       "name": "Allow sideloading",
@@ -175,13 +175,6 @@
               "description": null
             },
             {
-              "version": "6.203.0",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": null,
-              "description": null
-            },
-            {
               "version": null,
               "versionCodes": null,
               "isExperimental": true,
@@ -210,13 +203,6 @@
           "targets": [
             {
               "version": "6.207.0",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": null,
-              "description": null
-            },
-            {
-              "version": "6.203.0",
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": null,
@@ -408,13 +394,6 @@
               "description": null
             },
             {
-              "version": "6.203.0",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": null,
-              "description": null
-            },
-            {
               "version": null,
               "versionCodes": null,
               "isExperimental": true,
@@ -443,13 +422,6 @@
           "targets": [
             {
               "version": "6.207.0",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": null,
-              "description": null
-            },
-            {
-              "version": "6.203.0",
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": null,
@@ -490,13 +462,6 @@
               "description": null
             },
             {
-              "version": "6.203.0",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": null,
-              "description": null
-            },
-            {
               "version": null,
               "versionCodes": null,
               "isExperimental": true,
@@ -525,13 +490,6 @@
           "targets": [
             {
               "version": "6.207.0",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": null,
-              "description": null
-            },
-            {
-              "version": "6.203.0",
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": null,
@@ -572,13 +530,6 @@
               "description": null
             },
             {
-              "version": "6.203.0",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": null,
-              "description": null
-            },
-            {
               "version": null,
               "versionCodes": null,
               "isExperimental": true,
@@ -607,13 +558,6 @@
           "targets": [
             {
               "version": "6.207.0",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": null,
-              "description": null
-            },
-            {
-              "version": "6.203.0",
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": null,
@@ -654,13 +598,6 @@
               "description": null
             },
             {
-              "version": "6.203.0",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": null,
-              "description": null
-            },
-            {
               "version": null,
               "versionCodes": null,
               "isExperimental": true,
@@ -689,13 +626,6 @@
           "targets": [
             {
               "version": "6.207.0",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": null,
-              "description": null
-            },
-            {
-              "version": "6.203.0",
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": null,
@@ -736,13 +666,6 @@
               "description": null
             },
             {
-              "version": "6.203.0",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": null,
-              "description": null
-            },
-            {
               "version": null,
               "versionCodes": null,
               "isExperimental": true,
@@ -771,13 +694,6 @@
           "targets": [
             {
               "version": "6.207.0",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": null,
-              "description": null
-            },
-            {
-              "version": "6.203.0",
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": null,
@@ -818,13 +734,6 @@
               "description": null
             },
             {
-              "version": "6.203.0",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": null,
-              "description": null
-            },
-            {
               "version": null,
               "versionCodes": null,
               "isExperimental": true,
@@ -859,13 +768,6 @@
               "description": null
             },
             {
-              "version": "6.203.0",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": null,
-              "description": null
-            },
-            {
               "version": null,
               "versionCodes": null,
               "isExperimental": true,
@@ -894,13 +796,6 @@
           "targets": [
             {
               "version": "6.207.0",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": null,
-              "description": null
-            },
-            {
-              "version": "6.203.0",
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": null,
@@ -1003,13 +898,6 @@
           "targets": [
             {
               "version": "6.207.0",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": null,
-              "description": null
-            },
-            {
-              "version": "6.203.0",
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": null,
