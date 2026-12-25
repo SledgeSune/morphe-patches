@@ -1,3 +1,9 @@
+## [1.6.0-dev.4](https://github.com/SledgeSune/morphe-patches/compare/v1.6.0-dev.3...v1.6.0-dev.4) (2026-12-25)
+
+### ✨ New Features
+
+* **pixiv:** Double-tap to bookmark in lists, the home feed and Discovery ([4385f83](https://github.com/SledgeSune/morphe-patches/commit/4385f83cf7ebfbe396b44dede723af4bb8652e61))
+
 ## [1.6.0-dev.3](https://github.com/SledgeSune/morphe-patches/compare/v1.6.0-dev.2...v1.6.0-dev.3) (2026-12-25)
 
 ### 🐛 Bug Fixes

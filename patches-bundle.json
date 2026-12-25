@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-25T15:32:47",
-  "description": "## [1.6.0-dev.3](https://github.com/SledgeSune/morphe-patches/compare/v1.6.0-dev.2...v1.6.0-dev.3) (2026-12-25)\n\n### 🐛 Bug Fixes\n\n* **pixiv:** Keep the Pixiv-Patched pages clear of the status and navigation bars ([cdc8450](https://github.com/SledgeSune/morphe-patches/commit/cdc8450775da3869daa41e0ddb89b9e0157ad399))",
-  "download_url": "https://github.com/SledgeSune/morphe-patches/releases/download/v1.6.0-dev.3/patches-1.6.0-dev.3.mpp",
+  "created_at": "2026-12-25T15:55:24",
+  "description": "## [1.6.0-dev.4](https://github.com/SledgeSune/morphe-patches/compare/v1.6.0-dev.3...v1.6.0-dev.4) (2026-12-25)\n\n### ✨ New Features\n\n* **pixiv:** Double-tap to bookmark in lists, the home feed and Discovery ([4385f83](https://github.com/SledgeSune/morphe-patches/commit/4385f83cf7ebfbe396b44dede723af4bb8652e61))",
+  "download_url": "https://github.com/SledgeSune/morphe-patches/releases/download/v1.6.0-dev.4/patches-1.6.0-dev.4.mpp",
   "signature_download_url": "",
-  "version": "1.6.0-dev.3"
+  "version": "1.6.0-dev.4"
 }

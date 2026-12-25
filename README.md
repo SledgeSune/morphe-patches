@@ -21,7 +21,7 @@ Or add `https://github.com/SledgeSune/morphe-patches` as a patch source in Morph
 ## Patches
 
 <!-- PATCHES_START EXPANDED -->
-> **[v1.6.0-dev.3](https://github.com/SledgeSune/morphe-patches/releases/tag/v1.6.0-dev.3)**&nbsp;&nbsp;•&nbsp;&nbsp;`dev`&nbsp;&nbsp;•&nbsp;&nbsp;26 patches total
+> **[v1.6.0-dev.4](https://github.com/SledgeSune/morphe-patches/releases/tag/v1.6.0-dev.4)**&nbsp;&nbsp;•&nbsp;&nbsp;`dev`&nbsp;&nbsp;•&nbsp;&nbsp;26 patches total
 <details open>
 <summary>📦 CP&nbsp;&nbsp;•&nbsp;&nbsp;2 patches</summary>
 <br>
@@ -95,7 +95,7 @@ Or add `https://github.com/SledgeSune/morphe-patches` as a patch source in Morph
 | 💊&nbsp;Patch | 📜&nbsp;Description | ⚙️&nbsp;Options |
 |----------|----------------|-----------|
 | [Discovery feed](#discovery-feed) | Adds a Discovery page to the side drawer that shows pixiv.net's recommended works, R-18 included (All / R-18 / Safe, plus New tabs without artists you follow). Needs a one-time sign-in to pixiv.net on that page and R-18 turned on in your pixiv.net settings. |  |
-| [Double-tap to bookmark](#double-tap-to-bookmark) | Double-tap a picture on a work's page to like (bookmark) it, with a heart animation. A single tap still opens the full-screen viewer, just a moment later. |  |
+| [Double-tap to bookmark](#double-tap-to-bookmark) | Double-tap a picture to like (bookmark) it, with a heart animation: on a work's page, in lists, on the home feed and on the Discovery page. A single tap still opens the picture, just a moment later. |  |
 | [Pixiv AI Work Flagger](#pixiv-ai-work-flagger) | Flags AI-generated works by Pixiv's own AI label, their tags and a list of AI artists: dims their thumbnails with an AI badge or hides them, and marks them on the work's page. Tap the badge or long-press the title to see why and to flag or trust the artist. Adjustable in the Pixiv-Patched page. |  |
 | [Pixiv Adblocker](#pixiv-adblocker) | Removes the bottom banner frame on every screen, blocks AppLovin interstitials, suppresses rate-this-app dialogs, and keeps sponsored works out of feeds and off the illustration detail screen. |  |
 | [Pixiv Bookmark Threshold](#pixiv-bookmark-threshold) | Drops works below the chosen bookmark count from search results on the device, for illusts and novels alike, and tops a short page up from the following pages so it does not turn blank. The request itself is left alone, so the floor works with search words in any language. Adjustable in the Pixiv-Patched page. |  |
