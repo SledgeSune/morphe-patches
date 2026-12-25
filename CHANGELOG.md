@@ -1,3 +1,9 @@
+## [1.7.1-dev.1](https://github.com/SledgeSune/morphe-patches/compare/v1.7.0...v1.7.1-dev.1) (2026-12-25)
+
+### 🐛 Bug Fixes
+
+* **pixiv:** Make list sorting survive bad connections and keep private bookmarks ([63a7c48](https://github.com/SledgeSune/morphe-patches/commit/63a7c480fa729a0ae151e676a445f6dd9aa3084b))
+
 ## [1.7.0](https://github.com/SledgeSune/morphe-patches/compare/v1.6.0...v1.7.0) (2026-12-25)
 
 ### ✨ New Features
