@@ -1,3 +1,9 @@
+## [1.6.0-dev.3](https://github.com/SledgeSune/morphe-patches/compare/v1.6.0-dev.2...v1.6.0-dev.3) (2026-12-25)
+
+### 🐛 Bug Fixes
+
+* **pixiv:** Keep the Pixiv-Patched pages clear of the status and navigation bars ([cdc8450](https://github.com/SledgeSune/morphe-patches/commit/cdc8450775da3869daa41e0ddb89b9e0157ad399))
+
 ## [1.6.0-dev.2](https://github.com/SledgeSune/morphe-patches/compare/v1.6.0-dev.1...v1.6.0-dev.2) (2026-12-25)
 
 ### ✨ New Features
