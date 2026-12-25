@@ -203,6 +203,28 @@ object Strings {
     val aiReasonTrusted: String get() = pick("你已信任此作者，其作品不会被标记。", "信頼する作者のため、マークされません。", "You trust this artist, so their works are never flagged.")
     val aiReasonNone: String get() = pick("此作品未被标记为 AI。", "この作品はAIとしてマークされていません。", "This work isn't flagged as AI.")
 
+    val back: String get() = pick("返回", "戻る", "Back")
+    val aiBookmarks: String get() = pick("收藏中的 AI 作品", "ブックマーク内のAI作品", "AI works in your bookmarks")
+    val aiBookmarksOff: String get() = pick("AI 标记已关闭，请先开启。", "AIマークがオフです。先にオンにしてください。", "The AI flagger is off. Turn it on first.")
+    fun aiBookmarksScanning(count: Int): String = pick("正在检查收藏… $count", "ブックマークを確認中… $count", "Checking your bookmarks… $count so far")
+    fun aiBookmarksDone(ai: Int, all: Int): String = pick(
+        "$all 个收藏中有 $ai 个 AI 作品。点按此处重新检查。",
+        "ブックマーク${all}件中、AI作品は${ai}件。タップで再確認。",
+        "$ai AI works in $all bookmarks. Tap here to check again."
+    )
+    fun aiBookmarksFailed(all: Int, error: String): String = pick(
+        "检查 $all 个后停止：$error。点按此处重试。",
+        "${all}件で停止しました：$error。タップで再試行。",
+        "Stopped after $all bookmarks: $error. Tap here to try again."
+    )
+    val aiBookmarksWaiting: String get() = pick("Pixiv 要求放慢速度，等待 30 秒…", "Pixivの制限により30秒待機中…", "Pixiv asked to slow down, waiting 30 seconds…")
+    fun aiBookmarksRemoving(done: Int, all: Int): String = pick("正在移除 $done / $all，请勿离开此页面", "削除中 $done / $all（このページを開いたままに）", "Removing $done of $all. Keep this page open.")
+    val aiBookmarksTickAll: String get() = pick("全选 / 全不选", "すべて選択 / 解除", "Tick all / none")
+    fun aiBookmarksRemove(count: Int): String = pick("移除收藏（$count）", "ブックマーク解除（$count）", "Remove bookmarks ($count)")
+    val aiBookmarksConfirm: String get() = pick("将从你的 Pixiv 收藏中移除所选作品，无法撤销。", "選択した作品をPixivのブックマークから外します。元に戻せません。", "The ticked works are removed from your Pixiv bookmarks. This can't be undone.")
+    val aiShortLabel: String get() = pick("Pixiv AI 标记", "PixivのAI表示", "Pixiv's AI label")
+    fun aiShortArtist(name: String): String = pick("作者：$name", "作者：$name", "Artist: $name")
+
     val aiSubstringSection: String get() = pick("标签黑名单（包含匹配）", "タグブラックリスト（部分一致）", "SUBSTRING TAG BLOCKLIST")
     val aiExactSection: String get() = pick("标签黑名单（完全匹配）", "タグブラックリスト（完全一致）", "EXACT TAG BLOCKLIST")
     val aiWhitelistSection: String get() = pick("标签白名单（永不标记）", "タグホワイトリスト（除外）", "TAG WHITELIST (NEVER FLAGGED)")

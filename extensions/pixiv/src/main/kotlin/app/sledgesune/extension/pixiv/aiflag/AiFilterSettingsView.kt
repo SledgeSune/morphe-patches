@@ -2,6 +2,8 @@
 // Modified for SledgeSune patches since 2026-12-25.
 package app.sledgesune.extension.pixiv.aiflag
 
+import app.sledgesune.extension.pixiv.AiBookmarksPage
+import app.sledgesune.extension.pixiv.ui.PageHost
 import app.sledgesune.extension.pixiv.ui.Strings
 
 import android.app.Activity
@@ -142,6 +144,17 @@ object AiFilterSettingsView {
             setRowEnabled(autoBlockSwitchRow, enabled)
 
             content.addView(displayCard)
+
+            val bookmarksCard = createCard(activity, cardBgColor)
+            bookmarksCard.addView(TextView(activity).apply {
+                text = "${Strings.aiBookmarks}  ›"
+                textSize = 15f
+                setTextColor(textPrimaryColor)
+                val p = dpToPx(activity, 16f).toInt()
+                setPadding(p, p, p, p)
+                setOnClickListener { PageHost.push(AiBookmarksPage.build(activity) { PageHost.pop() }) }
+            })
+            content.addView(bookmarksCard)
 
             content.addView(createSectionHeader(activity, Strings.aiBlockedSection, accentColor))
 

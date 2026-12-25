@@ -237,15 +237,19 @@ public final class DiscoveryFeedPatch {
             }
             int code = conn.getResponseCode();
             if (code != 200) throw new Exception("HTTP " + code);
-            try (InputStream in = conn.getInputStream()) {
-                ByteArrayOutputStream out = new ByteArrayOutputStream();
-                byte[] buf = new byte[16384];
-                int n;
-                while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
-                return out.toByteArray();
-            }
+            return readAll(conn.getInputStream());
         } finally {
             conn.disconnect();
+        }
+    }
+
+    private static byte[] readAll(InputStream stream) throws Exception {
+        try (InputStream in = stream) {
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            byte[] buf = new byte[16384];
+            int n;
+            while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+            return out.toByteArray();
         }
     }
 
@@ -319,7 +323,7 @@ public final class DiscoveryFeedPatch {
         return ids;
     }
 
-    private static final String APP_API = "https://app-api.pixiv.net/";
+    static final String APP_API = "https://app-api.pixiv.net/";
 
     /**
      * The access token pixiv's app keeps in Android's account store (account type "net.pixiv", token type
@@ -334,8 +338,18 @@ public final class DiscoveryFeedPatch {
         return null;
     }
 
-    /** POST to pixiv's app API with the app's own sign-in, the way the app sends its likes. */
-    static void appApiPost(Context context, String path, String form) throws Exception {
+    /** The signed-in user's id, kept by the app next to that token. */
+    static String appUserId(Context context) {
+        android.accounts.AccountManager manager = android.accounts.AccountManager.get(context);
+        for (android.accounts.Account account : manager.getAccountsByType("net.pixiv")) {
+            String token = manager.peekAuthToken(account, "unlimited");
+            if (token != null && !token.isEmpty()) return manager.getUserData(account, "userId");
+        }
+        return null;
+    }
+
+    /** Calls pixiv's app API with the app's own sign-in, the way the app does; form is null for a GET. */
+    static String appApi(Context context, String method, String path, String form) throws Exception {
         String token = appToken(context);
         if (token == null) throw new Exception("not signed in to the app");
         String version;
@@ -348,8 +362,7 @@ public final class DiscoveryFeedPatch {
         try {
             conn.setConnectTimeout(15000);
             conn.setReadTimeout(20000);
-            conn.setRequestMethod("POST");
-            conn.setDoOutput(true);
+            conn.setRequestMethod(method);
             conn.setRequestProperty("Authorization", "Bearer " + token);
             conn.setRequestProperty("App-OS", "android");
             conn.setRequestProperty("App-OS-Version", Build.VERSION.RELEASE);
@@ -357,20 +370,19 @@ public final class DiscoveryFeedPatch {
             conn.setRequestProperty("User-Agent", "PixivAndroidApp/" + version + " (Android "
                     + Build.VERSION.RELEASE + "; " + Build.MODEL + ")");
             conn.setRequestProperty("Accept-Language", Locale.getDefault().toLanguageTag());
-            conn.setRequestProperty("Content-Type", "application/x-www-form-urlencoded; charset=utf-8");
-            try (java.io.OutputStream out = conn.getOutputStream()) {
-                out.write(form.getBytes("UTF-8"));
+            if (form != null) {
+                conn.setDoOutput(true);
+                conn.setRequestProperty("Content-Type", "application/x-www-form-urlencoded; charset=utf-8");
+                try (java.io.OutputStream out = conn.getOutputStream()) {
+                    out.write(form.getBytes("UTF-8"));
+                }
             }
             int code = conn.getResponseCode();
-            if (code / 100 == 2) return;
+            if (code / 100 == 2) return new String(readAll(conn.getInputStream()), "UTF-8");
             String message = "HTTP " + code;
             try (InputStream in = conn.getErrorStream()) {
                 if (in != null) {
-                    ByteArrayOutputStream out = new ByteArrayOutputStream();
-                    byte[] buf = new byte[4096];
-                    int n;
-                    while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
-                    JSONObject error = new JSONObject(out.toString("UTF-8")).optJSONObject("error");
+                    JSONObject error = new JSONObject(new String(readAll(in), "UTF-8")).optJSONObject("error");
                     if (error != null) {
                         String detail = error.optString("user_message", "");
                         if (detail.isEmpty()) detail = error.optString("message", "");
@@ -390,11 +402,34 @@ public final class DiscoveryFeedPatch {
     }
 
     static void addBookmark(Context context, String illustId) throws Exception {
-        appApiPost(context, "v2/illust/bookmark/add", "illust_id=" + illustId + "&restrict=public");
+        appApi(context, "POST", "v2/illust/bookmark/add", "illust_id=" + illustId + "&restrict=public");
     }
 
     static void deleteBookmark(Context context, String illustId) throws Exception {
-        appApiPost(context, "v1/illust/bookmark/delete", "illust_id=" + illustId);
+        appApi(context, "POST", "v1/illust/bookmark/delete", "illust_id=" + illustId);
+    }
+
+    static void openWork(Activity activity, String id) {
+        // pixiv's own single-work screen, the same one its "open by id" code starts. The website link
+        // (https://www.pixiv.net/artworks/<id>) goes through the app's start-up screen first.
+        try {
+            Intent intent = new Intent();
+            intent.setClassName(activity.getPackageName(),
+                    "jp.pxv.android.feature.illustviewer.detail.IllustDetailSingleActivity");
+            intent.putExtra("ILLUST_ID", Long.parseLong(id));
+            activity.startActivity(intent);
+            return;
+        } catch (Throwable t) {
+            Log.w(TAG, "open detail directly", t);
+        }
+        try {
+            Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(WEB + "artworks/" + id));
+            intent.setPackage(activity.getPackageName());
+            activity.startActivity(intent);
+        } catch (Throwable t) {
+            Log.e(TAG, "open work", t);
+            Toast.makeText(activity, "Couldn't open work " + id, Toast.LENGTH_SHORT).show();
+        }
     }
 
     static void loadThumb(final ImageView view, final String url) {
@@ -1064,29 +1099,6 @@ public final class DiscoveryFeedPatch {
             });
         }
 
-        void openWork(Work work) {
-            // pixiv's own single-work screen, the same one its "open by id" code starts. The website link
-            // (https://www.pixiv.net/artworks/<id>) goes through the app's start-up screen first.
-            try {
-                Intent intent = new Intent();
-                intent.setClassName(activity.getPackageName(),
-                        "jp.pxv.android.feature.illustviewer.detail.IllustDetailSingleActivity");
-                intent.putExtra("ILLUST_ID", Long.parseLong(work.id));
-                activity.startActivity(intent);
-                return;
-            } catch (Throwable t) {
-                Log.w(TAG, "open detail directly", t);
-            }
-            try {
-                Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(WEB + "artworks/" + work.id));
-                intent.setPackage(activity.getPackageName());
-                activity.startActivity(intent);
-            } catch (Throwable t) {
-                Log.e(TAG, "open work", t);
-                Toast.makeText(activity, "Couldn't open work " + work.id, Toast.LENGTH_SHORT).show();
-            }
-        }
-
         void toggleBookmark(final Work work) {
             if (work.bookmarkBusy) return;
             final boolean wasLiked = work.bookmarkId != null;
@@ -1252,7 +1264,7 @@ public final class DiscoveryFeedPatch {
                 root.addView(heart, new FrameLayout.LayoutParams(dp(42), dp(42), Gravity.BOTTOM | Gravity.END));
 
                 image.setOnClickListener(v -> {
-                    if (work != null) openWork(work);
+                    if (work != null) openWork(activity, work.id);
                 });
             }
 

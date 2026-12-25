@@ -56,7 +56,8 @@ object AiHomeFilter {
         for (i in 0 until length()) if (optJSONObject(i)?.let(test) != false) kept.put(get(i))
     }
 
-    private fun infoOf(work: JSONObject): WorkInfo {
+    /** For a work in the format of pixiv's app API. */
+    internal fun infoOf(work: JSONObject): WorkInfo {
         val user = work.optJSONObject("user") ?: JSONObject()
         val tags = work.optJSONArray("tags") ?: JSONArray()
         return WorkInfo(
