@@ -10,6 +10,7 @@ import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.drawable.ColorDrawable
+import android.os.Build
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
@@ -99,6 +100,14 @@ object PageHost {
                 setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
                 clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
                 setWindowAnimations(0)
+                // The pages show through both bars, so the bars need no paint, only icons that contrast.
+                statusBarColor = Color.TRANSPARENT
+                navigationBarColor = Color.TRANSPARENT
+                if (Build.VERSION.SDK_INT >= 29) isNavigationBarContrastEnforced = false
+                if (!isDark(activity)) {
+                    decorView.systemUiVisibility =
+                        View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+                }
             }
 
             host = session
@@ -138,14 +147,19 @@ object PageHost {
         host?.dismissOverlay()
     }
 
-    private fun theme(context: Context): Int {
-        val dark = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
-            Configuration.UI_MODE_NIGHT_YES
-        return if (dark) {
-            android.R.style.Theme_Material_NoActionBar
-        } else {
-            android.R.style.Theme_Material_Light_NoActionBar
-        }
+    /** Android 15 draws windows under the status and navigation bars: pads [page] so nothing sits below them. */
+    fun keepClearOfBars(page: View) = page.setOnApplyWindowInsetsListener { view, insets ->
+        view.setPadding(0, insets.systemWindowInsetTop, 0, insets.systemWindowInsetBottom)
+        insets
+    }
+
+    private fun isDark(context: Context): Boolean =
+        (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+
+    private fun theme(context: Context): Int = if (isDark(context)) {
+        android.R.style.Theme_Material_NoActionBar
+    } else {
+        android.R.style.Theme_Material_Light_NoActionBar
     }
 
     private fun findActivity(context: Context?): Activity? {
@@ -179,8 +193,14 @@ object PageHost {
 
         fun addRoot(page: View) {
             page.translationX = offscreen()
-            container.addView(page, matchParent())
+            place(page)
             pages.add(page)
+        }
+
+        private fun place(page: View) {
+            keepClearOfBars(page)
+            container.addView(page, matchParent())
+            page.requestApplyInsets()
         }
 
         /** Runs once the window is attached, so the first traversal draws the page already offset. */
@@ -198,7 +218,7 @@ object PageHost {
             // Set before the page is added: the offset is part of the very first frame that contains
             // it, which is exactly what the old `post` version could not promise.
             page.translationX = offscreen()
-            container.addView(page, matchParent())
+            place(page)
             pages.add(page)
             page.animate()
                 .translationX(0f)

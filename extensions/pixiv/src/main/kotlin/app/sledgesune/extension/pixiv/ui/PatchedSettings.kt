@@ -298,6 +298,7 @@ object PatchedSettings {
             }
             render()
             root.addView(holder)
+            PageHost.keepClearOfBars(root)
             activity.setContentView(root)
         } catch (t: Throwable) {
             Toast.makeText(activity, "${Strings.pageTitle}: ${t.message}", Toast.LENGTH_SHORT).show()
