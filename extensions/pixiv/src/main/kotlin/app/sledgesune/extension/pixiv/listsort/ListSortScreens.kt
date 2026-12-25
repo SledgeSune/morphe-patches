@@ -14,6 +14,7 @@ import android.os.Looper
 import android.text.TextUtils
 import android.util.Log
 import android.view.Gravity
+import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.widget.EditText
@@ -27,14 +28,16 @@ import app.sledgesune.extension.pixiv.DiscoveryFeedPatch
 import app.sledgesune.extension.pixiv.listsort.ListSort.Options
 import app.sledgesune.extension.pixiv.listsort.ListSort.Sort
 import app.sledgesune.extension.pixiv.ui.Strings
+import org.json.JSONObject
 
 /** The "Sort" button on profiles, work lists and bookmark lists, and which list each of those screens shows. */
 object ListSortScreens {
     private const val TAG = "ListSort"
+    private const val PROFILE = "jp.pxv.android.feature.userprofile.activity.UserProfileActivity"
 
     /** pixiv's screens with such a list, and which one the button is about. */
     private val SCREENS = mapOf(
-        "jp.pxv.android.feature.userprofile.activity.UserProfileActivity" to ListSort.WORKS,
+        PROFILE to ListSort.WORKS,
         "jp.pxv.android.feature.userwork.activity.UserWorkActivity" to ListSort.WORKS,
         "jp.pxv.android.feature.userwork.activity.UserWorkWithoutProfileActivity" to ListSort.WORKS,
         "jp.pxv.android.feature.collection.mybookmark.MyBookmarkActivity" to ListSort.BOOKMARKS,
@@ -65,7 +68,10 @@ object ListSortScreens {
             override fun onActivityResumed(activity: Activity) {
                 current = activity.takeIf { it.javaClass.name in SCREENS } ?: return
                 try {
-                    if (open[activity] == null) open[activity] = addButton(activity)
+                    if (open[activity] == null) {
+                        open[activity] = addButton(activity)
+                        if (activity.javaClass.name == PROFILE) showBookmarkCount(activity)
+                    }
                 } catch (t: Throwable) {
                     Log.e(TAG, "button", t)
                 }
@@ -151,6 +157,44 @@ object ListSortScreens {
             }
         }
         return button
+    }
+
+    /**
+     * "1,234 works" instead of "All" at the profile's bookmarks, like the headings above it. The server sends the
+     * number of public ones, but the app drops it. There is none for novels.
+     */
+    private fun showBookmarkCount(activity: Activity) {
+        val user = keyOf(activity).substringAfter(':')
+        Thread {
+            val count = try {
+                JSONObject(DiscoveryFeedPatch.appApi(activity, "GET", "v1/user/detail?filter=for_android&user_id=$user", null))
+                    .getJSONObject("profile").getInt("total_illust_bookmarks_public")
+            } catch (t: Throwable) {
+                Log.e(TAG, "bookmark count", t)
+                return@Thread
+            }
+            main.post {
+                val res = activity.resources
+                fun id(type: String, name: String) = res.getIdentifier(name, type, activity.packageName)
+                val heading = runCatching {
+                    res.getString(id("string", "feature_userprofile_user_profile_collection_illust_manga"))
+                }.getOrNull() ?: return@post
+                val all = id("id", "read_more_text_view")
+                val text = Strings.bookmarkCount(count)
+                val root = activity.window.decorView
+                fun update() {
+                    val found = ArrayList<View>()
+                    root.findViewsWithText(found, heading, View.FIND_VIEWS_WITH_TEXT)
+                    for (label in found) {
+                        val more = (label.parent as? ViewGroup)?.findViewById<TextView>(all) ?: continue
+                        if (more.text.toString() != text) more.text = text
+                    }
+                }
+                // The list writes "All" again whenever the heading scrolls back in.
+                root.viewTreeObserver.addOnGlobalLayoutListener { update() }
+                update()
+            }
+        }.start()
     }
 
     private fun style(activity: Activity, button: TextView) {

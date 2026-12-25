@@ -17,7 +17,7 @@ val listSortPatch = bytecodePatch(
     name = "Sort and search lists",
     description = "Adds a Sort & search button to profiles, an artist's works and bookmark lists: newest, oldest or " +
         "most bookmarked first, and search by title, tag or artist. Long lists take a moment, because the whole list " +
-        "has to be read first.",
+        "has to be read first. Profiles also show how many public bookmarks someone has.",
     default = true,
 ) {
     compatibleWith(COMPATIBILITY_PIXIV)

@@ -454,7 +454,7 @@ public final class DiscoveryFeedPatch {
     }
 
     /** Calls pixiv's app API with the app's own sign-in, the way the app does; form is null for a GET. */
-    static String appApi(Context context, String method, String path, String form) throws Exception {
+    public static String appApi(Context context, String method, String path, String form) throws Exception {
         String token = appToken(context);
         if (token == null) throw new Exception("not signed in to the app");
         String version;

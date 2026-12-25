@@ -212,6 +212,7 @@ object Strings {
     val listSortBookmarks: String get() = pick("收藏最多", "ブックマーク数順", "Most bookmarked")
     val listSortApply: String get() = pick("应用", "適用", "Apply")
     val listSortReset: String get() = pick("重置", "リセット", "Reset")
+    fun bookmarkCount(count: Int): String = "%,d".format(count).let { pick("${it} 件作品", "${it}件の作品", "$it works") }
     fun listSortLoading(count: Int): String = pick("正在读取… $count", "読み込み中… $count", "Loading… $count")
     fun listSortIncomplete(count: Int): String = pick("仅读取了前 $count 个作品", "最初の $count 件のみ読み込みました", "Only the first $count works were read")
 
