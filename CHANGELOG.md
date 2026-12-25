@@ -1,3 +1,9 @@
+## [1.7.0-dev.2](https://github.com/SledgeSune/morphe-patches/compare/v1.7.0-dev.1...v1.7.0-dev.2) (2026-12-25)
+
+### 🐛 Bug Fixes
+
+* **pixiv:** Make Discovery the second home tab and condense its buttons ([a37968e](https://github.com/SledgeSune/morphe-patches/commit/a37968e9afc9f6536e4f48d050d1ddbbe952fb0e))
+
 ## [1.7.0-dev.1](https://github.com/SledgeSune/morphe-patches/compare/v1.6.0...v1.7.0-dev.1) (2026-12-25)
 
 ### ✨ New Features
