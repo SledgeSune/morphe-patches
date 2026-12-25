@@ -1,3 +1,11 @@
+## [1.7.1-dev.2](https://github.com/SledgeSune/morphe-patches/compare/v1.7.1-dev.1...v1.7.1-dev.2) (2026-12-25)
+
+### 🐛 Bug Fixes
+
+* **CP:** Don't keep closed screens in memory in dark mode ([0e09d8b](https://github.com/SledgeSune/morphe-patches/commit/0e09d8bedd2a9556d82950cbd48246ed02fb52a0))
+* **pixiv:** Keep filtered searches apart and move reopened novels up in history ([07d2f03](https://github.com/SledgeSune/morphe-patches/commit/07d2f03570851fd566eafb8936fbafec755caae6))
+* **Waze:** Keep the stop-timer button below the top bar and end forgotten drives at arrival ([c87af5e](https://github.com/SledgeSune/morphe-patches/commit/c87af5e89ea6c146aa7ffd52c677af913eed810d))
+
 ## [1.7.1-dev.1](https://github.com/SledgeSune/morphe-patches/compare/v1.7.0...v1.7.1-dev.1) (2026-12-25)
 
 ### 🐛 Bug Fixes
