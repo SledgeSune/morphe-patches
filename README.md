@@ -21,7 +21,7 @@ Or add `https://github.com/SledgeSune/morphe-patches` as a patch source in Morph
 ## Patches
 
 <!-- PATCHES_START EXPANDED -->
-> **[v1.5.1-dev.1](https://github.com/SledgeSune/morphe-patches/releases/tag/v1.5.1-dev.1)**&nbsp;&nbsp;•&nbsp;&nbsp;`dev`&nbsp;&nbsp;•&nbsp;&nbsp;13 patches total
+> **[v1.6.0-dev.1](https://github.com/SledgeSune/morphe-patches/releases/tag/v1.6.0-dev.1)**&nbsp;&nbsp;•&nbsp;&nbsp;`dev`&nbsp;&nbsp;•&nbsp;&nbsp;26 patches total
 <details open>
 <summary>📦 CP&nbsp;&nbsp;•&nbsp;&nbsp;2 patches</summary>
 <br>
@@ -82,20 +82,33 @@ Or add `https://github.com/SledgeSune/morphe-patches` as a patch source in Morph
 </details>
 
 <details open>
-<summary>📦 pixiv&nbsp;&nbsp;•&nbsp;&nbsp;2 patches</summary>
+<summary>📦 pixiv&nbsp;&nbsp;•&nbsp;&nbsp;15 patches</summary>
 <br>
 
 **Package name:** `jp.pxv.android`
 
 **🎯 Supported versions:**
 
-| 6.203.0 |
-| :---: |
+| 6.207.0 | 6.203.0 |
+| :---: | :---: |
 
 | 💊&nbsp;Patch | 📜&nbsp;Description | ⚙️&nbsp;Options |
 |----------|----------------|-----------|
 | [Discovery feed](#discovery-feed) | Adds a Discovery page to the side drawer that shows pixiv.net's recommended works, R-18 included (All / R-18 / Safe, plus New tabs without artists you follow). Needs a one-time sign-in to pixiv.net on that page and R-18 turned on in your pixiv.net settings. |  |
 | [Double-tap to bookmark](#double-tap-to-bookmark) | Double-tap a picture on a work's page to like (bookmark) it, with a heart animation. A single tap still opens the full-screen viewer, just a moment later. |  |
+| [Pixiv AI Work Flagger](#pixiv-ai-work-flagger) | Flags AI-generated works by Pixiv's own AI label, their tags and a list of AI artists: dims their thumbnails with an AI badge or hides them, and marks them on the work's page. Tap the badge or long-press the title to see why and to flag or trust the artist. Adjustable in the Pixiv-Patched page. |  |
+| [Pixiv Adblocker](#pixiv-adblocker) | Removes the bottom banner frame on every screen, blocks AppLovin interstitials, suppresses rate-this-app dialogs, and keeps sponsored works out of feeds and off the illustration detail screen. |  |
+| [Pixiv Bookmark Threshold](#pixiv-bookmark-threshold) | Drops works below the chosen bookmark count from search results on the device, for illusts and novels alike, and tops a short page up from the following pages so it does not turn blank. The request itself is left alone, so the floor works with search words in any language. Adjustable in the Pixiv-Patched page. |  |
+| [Pixiv Browsing History](#pixiv-browsing-history) | Records the illustrations, manga and novels opened in the app into a history kept on the device, and takes over Pixiv's history screen with it (manga and novels on separate tabs). |  |
+| [Pixiv Downloader](#pixiv-downloader) | Adds a save button to the illustration and manga detail screen that writes the original artwork to Pictures/Pixiv, named after the work id, title and author; multi-page works let you choose the pages. Animated works save Pixiv's frame archive as a zip into Download/Pixiv. Android 9 and older save into the app's private folder. |  |
+| [Pixiv Enhanced Viewer & Instant Zoom](#pixiv-enhanced-viewer-instant-zoom) | Shows the standard-resolution artwork as an instant placeholder while the full-resolution image loads, so pinch-to-zoom and panning work right away and keep their position when the full image replaces the placeholder. |  |
+| [Pixiv Novel Text Copy](#pixiv-novel-text-copy) | Re-enables text handling on the novel reader: long-press selection in the body, caption and series description, and a reader menu with copy title, copy author and download-full-text (title, caption, link and body saved as a .txt in Downloads). |  |
+| [Pixiv OLED Dark Theme](#pixiv-oled-dark-theme) | Overrides the dark theme's surface and background colours with pure black (#ff000000). |  |
+| [Pixiv Popular Search Trial](#pixiv-popular-search-trial) | Pins the 7-day popular-search trial countdown so a trial account keeps getting the trial version of the popular tab instead of falling back to the preview/paywall. Does not change what Pixiv returns for accounts without the trial. |  |
+| [Pixiv Popular Search Unlock](#pixiv-popular-search-unlock) | Fakes the premium flag in the search pager so the app asks for popular_desc. Pixiv still answers a free account with date order. |  |
+| [Pixiv Premium Features](#pixiv-premium-features) | Emulates Premium in the app. New tag and artist mutes are saved per account on this device and do not sync to other devices. |  |
+| [Pixiv Search Ranking](#pixiv-search-ranking) | Fills the Popular search tab on a free account with Pixiv's free popularity preview (about 30 illusts or novels), for both illust and novel search. Adjustable in the Pixiv-Patched page. |  |
+| [Pixiv-Patched Drawer Entry](#pixiv-patched-drawer-entry) | Adds a Pixiv-Patched item to Pixiv's home drawer. The page it opens holds the AI work display settings, the popular-search ranking and the bookmark threshold, shows the state of the other patches, and lists the browsing history kept on this device. |  |
 
 </details>
 

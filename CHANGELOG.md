@@ -1,3 +1,9 @@
+## [1.6.0-dev.1](https://github.com/SledgeSune/morphe-patches/compare/v1.5.1-dev.1...v1.6.0-dev.1) (2026-12-25)
+
+### ✨ New Features
+
+* **pixiv:** Add Piracola's Pixiv-Patched patches with a reworked AI flagger ([a8fcc2a](https://github.com/SledgeSune/morphe-patches/commit/a8fcc2ae785b66c47bb5327880aa5e9d6b90e205))
+
 ## [1.5.1-dev.1](https://github.com/SledgeSune/morphe-patches/compare/v1.5.0...v1.5.1-dev.1) (2026-12-06)
 
 ### 🐛 Bug Fixes
