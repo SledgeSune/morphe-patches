@@ -1,3 +1,16 @@
+## [1.6.0](https://github.com/SledgeSune/morphe-patches/compare/v1.5.0...v1.6.0) (2026-12-25)
+
+### ✨ New Features
+
+* **pixiv:** Add Piracola's Pixiv-Patched patches with a reworked AI flagger ([a8fcc2a](https://github.com/SledgeSune/morphe-patches/commit/a8fcc2ae785b66c47bb5327880aa5e9d6b90e205))
+* **pixiv:** Double-tap to bookmark in lists, the home feed and Discovery ([4385f83](https://github.com/SledgeSune/morphe-patches/commit/4385f83cf7ebfbe396b44dede723af4bb8652e61))
+* **pixiv:** Find and remove AI works in your bookmarks ([2497085](https://github.com/SledgeSune/morphe-patches/commit/249708529bbe354e7cf5b3dd16c67ceaffb447d9))
+
+### 🐛 Bug Fixes
+
+* **Pixiv:** Discovery feed description lists the New tabs, clear follow list on account change ([45e89d4](https://github.com/SledgeSune/morphe-patches/commit/45e89d4d50890d9f302cad2a63e71d4e842e36aa))
+* **pixiv:** Keep the Pixiv-Patched pages clear of the status and navigation bars ([cdc8450](https://github.com/SledgeSune/morphe-patches/commit/cdc8450775da3869daa41e0ddb89b9e0157ad399))
+
 ## [1.6.0-dev.4](https://github.com/SledgeSune/morphe-patches/compare/v1.6.0-dev.3...v1.6.0-dev.4) (2026-12-25)
 
 ### ✨ New Features
