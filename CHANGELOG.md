@@ -1,3 +1,9 @@
+## [1.7.0-dev.1](https://github.com/SledgeSune/morphe-patches/compare/v1.6.0...v1.7.0-dev.1) (2026-12-25)
+
+### ✨ New Features
+
+* **pixiv:** Make Discovery a tab on the home screen ([95193cf](https://github.com/SledgeSune/morphe-patches/commit/95193cfa430231fd5c2f4bc0783ef486e088fb1a))
+
 ## [1.6.0](https://github.com/SledgeSune/morphe-patches/compare/v1.5.0...v1.6.0) (2026-12-25)
 
 ### ✨ New Features
