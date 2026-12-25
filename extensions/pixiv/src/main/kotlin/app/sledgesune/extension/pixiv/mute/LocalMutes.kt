@@ -4,13 +4,13 @@ package app.sledgesune.extension.pixiv.mute
 
 import android.content.Context
 import android.content.SharedPreferences
+import app.sledgesune.extension.pixiv.jsonResponse
+import app.sledgesune.extension.pixiv.withBody
 import okhttp3.FormBody
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
-import okhttp3.Protocol
 import okhttp3.Request
 import okhttp3.Response
-import okhttp3.ResponseBody.Companion.toResponseBody
 import org.json.JSONObject
 import java.io.IOException
 
@@ -86,7 +86,7 @@ internal class MuteInterceptor(private val active: () -> MuteStore?) : Intercept
                     chain.proceed(request)
                 } catch (e: IOException) {
                     if (chain.call().isCanceled() || active() !== store) throw e
-                    return success(request, store.merge(JSONObject()).toString())
+                    return jsonResponse(request, store.merge(JSONObject()).toString())
                 }
                 if (!response.isSuccessful) return response
                 val body = response.body ?: return response
@@ -94,8 +94,7 @@ internal class MuteInterceptor(private val active: () -> MuteStore?) : Intercept
                 val raw = body.string()
                 if (active() !== store) throw IOException("Mute account changed")
                 val merged = runCatching { store.merge(JSONObject(raw)).toString() }.getOrDefault(raw)
-                response.newBuilder().removeHeader("Content-Length").removeHeader("Content-Encoding")
-                    .body(merged.toResponseBody(type)).build()
+                response.withBody(merged, type)
             }
             else -> chain.proceed(request)
         }
@@ -127,10 +126,6 @@ internal class MuteInterceptor(private val active: () -> MuteStore?) : Intercept
             }
         }
         store.edit(key, add)
-        return success(request, "{}")
+        return jsonResponse(request, "{}")
     }
-
-    private fun success(request: Request, json: String): Response = Response.Builder()
-        .request(request).protocol(Protocol.HTTP_1_1).code(200).message("OK")
-        .header("Content-Type", "application/json").body(json.toResponseBody()).build()
 }

@@ -12,17 +12,16 @@ import android.view.Gravity
 import android.widget.TextView
 import android.widget.Toast
 import app.sledgesune.extension.pixiv.aiflag.AiDetectionHelper
+import app.sledgesune.extension.pixiv.jsonResponse
 import app.sledgesune.extension.pixiv.ui.Strings
+import app.sledgesune.extension.pixiv.withBody
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Call
 import okhttp3.Interceptor
-import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
-import okhttp3.Protocol
 import okhttp3.Request
 import okhttp3.Response
-import okhttp3.ResponseBody.Companion.toResponseBody
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.Callable
@@ -119,8 +118,6 @@ object BookmarkThreshold {
 
     private const val API_ORIGIN = "https://app-api.pixiv.net/"
 
-    /** What both search endpoints answer with, and what a page rebuilt from the cache presents. */
-    private val JSON_CONTENT_TYPE = "application/json".toMediaType()
 
     private const val MAX_PARALLEL_PAGES = 4
 
@@ -380,7 +377,7 @@ object BookmarkThreshold {
             if (!isFirstPage(request.url)) {
                 val remembered = PageCache.load(request.url)
                 if (remembered != null) {
-                    val cached = runCatching { cachedResponse(request, remembered) }.getOrNull()
+                    val cached = runCatching { jsonResponse(request, remembered.payload()) }.getOrNull()
                     if (cached != null) {
                         return cached.filterByBookmarks(request, itemsKey, floor, fromNetwork = false)
                     }
@@ -422,28 +419,6 @@ object BookmarkThreshold {
          */
         private fun batchKey(floor: Int): String =
             if (mode == MODE_PERCENTILE) "pct:$percentile" else "abs:$floor"
-
-        /**
-         * A page that came out of the cache instead of off the wire.
-         *
-         * The app parses the body and the content type that says how; the connection bookkeeping
-         * OkHttp fills in for a real exchange has no counterpart here, so the timestamps are the
-         * moment the page was handed over.
-         */
-        private fun cachedResponse(request: Request, page: PageCache.Page): Response {
-            val now = System.currentTimeMillis()
-            return Response.Builder()
-                .request(request)
-                .protocol(Protocol.HTTP_1_1)
-                .code(200)
-                .message("OK")
-                // The body's media type alone is not a header, and the app reads the header.
-                .header("Content-Type", "application/json")
-                .sentRequestAtMillis(now)
-                .receivedResponseAtMillis(now)
-                .body(page.payload().toResponseBody(JSON_CONTENT_TYPE))
-                .build()
-        }
 
         /**
          * Drops the works below [floor] from a search page.
@@ -762,13 +737,6 @@ object BookmarkThreshold {
                 optJSONObject(index)?.let(action)
             }
         }
-
-        private fun Response.withBody(text: String, contentType: okhttp3.MediaType?): Response =
-            newBuilder()
-                .removeHeader("Content-Length")
-                .removeHeader("Content-Encoding")
-                .body(text.toResponseBody(contentType))
-                .build()
     }
 
     /**

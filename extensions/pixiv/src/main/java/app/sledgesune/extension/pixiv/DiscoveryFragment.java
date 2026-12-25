@@ -18,7 +18,7 @@ public final class DiscoveryFragment extends Fragment {
     @Override
     public View onCreateView(LayoutInflater inflater, ViewGroup container, Bundle state) {
         try {
-            page = new DiscoveryFeedPatch.Page(DiscoveryFeedPatch.findActivity(inflater.getContext()));
+            page = new DiscoveryFeedPatch.Page(SharedKt.findActivity(inflater.getContext()));
             return page.view();
         } catch (Throwable t) {
             Log.e("DiscoveryFragment", "create", t);

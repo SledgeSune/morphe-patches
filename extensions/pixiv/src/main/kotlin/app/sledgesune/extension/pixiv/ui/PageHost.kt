@@ -5,7 +5,6 @@ package app.sledgesune.extension.pixiv.ui
 import android.app.Activity
 import android.app.Dialog
 import android.content.Context
-import android.content.ContextWrapper
 import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.PixelFormat
@@ -19,6 +18,7 @@ import android.view.animation.AccelerateInterpolator
 import android.view.animation.DecelerateInterpolator
 import android.widget.FrameLayout
 import android.widget.Toast
+import app.sledgesune.extension.pixiv.findActivity
 
 /**
  * The one full-screen window every patched page lives in.
@@ -160,15 +160,6 @@ object PageHost {
         android.R.style.Theme_Material_NoActionBar
     } else {
         android.R.style.Theme_Material_Light_NoActionBar
-    }
-
-    private fun findActivity(context: Context?): Activity? {
-        var current = context
-        while (current is ContextWrapper) {
-            if (current is Activity) return current
-            current = current.baseContext
-        }
-        return current as? Activity
     }
 
     private class Host(

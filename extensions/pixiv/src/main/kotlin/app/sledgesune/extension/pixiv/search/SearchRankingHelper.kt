@@ -2,11 +2,10 @@
 // Modified for SledgeSune patches since 2026-12-25.
 package app.sledgesune.extension.pixiv.search
 
+import app.sledgesune.extension.pixiv.withBody
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
-import okhttp3.Request
 import okhttp3.Response
-import okhttp3.ResponseBody.Companion.toResponseBody
 import org.json.JSONObject
 
 /**
@@ -119,12 +118,5 @@ object SearchRankingHelper {
 
             return withBody(rewritten, contentType)
         }
-
-        private fun Response.withBody(text: String, contentType: okhttp3.MediaType?): Response =
-            newBuilder()
-                .removeHeader("Content-Length")
-                .removeHeader("Content-Encoding")
-                .body(text.toResponseBody(contentType))
-                .build()
     }
 }

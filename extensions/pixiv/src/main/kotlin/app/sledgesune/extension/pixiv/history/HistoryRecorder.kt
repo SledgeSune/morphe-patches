@@ -66,10 +66,10 @@ object HistoryRecorder {
         novelRecordedOnScreen = true
         try {
             val context = AiDetectionHelper.getContext() ?: return
-            // A detail screen may already have recorded this novel together with its cover image.
-            if (HistoryStore.contains(context, id, HistoryStore.KIND_NOVEL)) return
+            // Recorded before, maybe by a detail screen together with its cover image: keep that image.
+            val known = HistoryStore.entries(context).find { it.id == id && it.kind == HistoryStore.KIND_NOVEL }
             val author = readField(user, "name") as? String
-            HistoryStore.record(context, id, HistoryStore.KIND_NOVEL, title, author, null)
+            HistoryStore.record(context, id, HistoryStore.KIND_NOVEL, title, author ?: known?.author, known?.thumb)
         } catch (_: Throwable) {
         }
     }

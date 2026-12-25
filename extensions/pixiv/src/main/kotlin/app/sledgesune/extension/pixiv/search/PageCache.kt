@@ -39,7 +39,16 @@ internal object PageCache {
      * the same query and answer with entirely different works, so a key made of the parameters alone
      * would hand one of them a page belonging to the other.
      */
-    private val SIGNATURE_PARAMS = listOf("word", "search_target", "search_ai_type", "sort")
+    private val SIGNATURE_PARAMS = listOf(
+        "word", "search_target", "search_ai_type", "sort",
+        "start_date", "end_date", "bookmark_num_min", "bookmark_num_max",
+        "bookmark_visibility", "bookmark_start_date", "bookmark_end_date", "lang",
+        // Illustrations.
+        "content_type", "width_min", "width_max", "height_min", "height_max", "ratio_pattern", "tool",
+        // Novels.
+        "text_length_min", "text_length_max", "word_count_min", "word_count_max", "reading_time_min",
+        "reading_time_max", "is_original_only", "genre", "is_replaceable_only"
+    )
 
     private const val SEPARATOR = '\u0000'
 

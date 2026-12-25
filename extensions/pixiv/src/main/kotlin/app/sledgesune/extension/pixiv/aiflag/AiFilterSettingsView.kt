@@ -3,6 +3,7 @@
 package app.sledgesune.extension.pixiv.aiflag
 
 import app.sledgesune.extension.pixiv.AiBookmarksPage
+import app.sledgesune.extension.pixiv.dpToPx
 import app.sledgesune.extension.pixiv.ui.PageHost
 import app.sledgesune.extension.pixiv.ui.Strings
 
@@ -14,7 +15,6 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.text.InputType
-import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -595,14 +595,6 @@ object AiFilterSettingsView {
         chip.addView(close)
 
         return chip
-    }
-
-    private fun dpToPx(context: Context, dp: Float): Float {
-        return TypedValue.applyDimension(
-            TypedValue.COMPLEX_UNIT_DIP,
-            dp,
-            context.resources.displayMetrics
-        )
     }
 
     class FlowLayout(context: Context) : ViewGroup(context) {

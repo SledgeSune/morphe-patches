@@ -6,6 +6,7 @@ import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
 import app.morphe.patcher.patch.BytecodePatchContext
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
+import app.sledgesune.patches.pixiv.shared.installInterceptor
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.builder.MutableMethodImplementation
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
@@ -21,16 +22,7 @@ internal fun BytecodePatchContext.patchLocalMutes() {
     mutableClassDefBy("Ljp/pxv/android/Pixiv;").methods.single { it.name == "onCreate" }
         .addInstructions(0, "invoke-static/range {p0 .. p0}, $MUTES->init(Landroid/content/Context;)V")
 
-    val builder = "Lokhttp3/OkHttpClient\$Builder;"
-    val client = mutableClassDefBy("Lokhttp3/OkHttpClient;").methods.single {
-        it.name == "<init>" && it.parameterTypes.singleOrNull()?.toString() == builder
-    }
-    val init = client.implementation!!.instructions.indexOfFirst {
-        val ref = (it as? ReferenceInstruction)?.reference as? MethodReference
-        ref?.definingClass == "Ljava/lang/Object;" && ref.name == "<init>"
-    }
-    check(init >= 0)
-    client.addInstructions(init + 1, "invoke-static {p1}, $MUTES->install($builder)V")
+    installInterceptor(MUTES)
 
     // Capture the same user ID Pixiv restores from AccountManager and assigns on login.
     // Its backing field changed from a long to a StateFlow in 6.207.0.

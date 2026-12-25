@@ -12,7 +12,6 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.text.InputFilter
 import android.text.InputType
-import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.inputmethod.InputMethodManager
@@ -25,6 +24,7 @@ import android.widget.TextView
 import android.widget.Toast
 import app.sledgesune.extension.pixiv.aiflag.AiFilterConfig
 import app.sledgesune.extension.pixiv.aiflag.AiFilterSettingsView
+import app.sledgesune.extension.pixiv.dp
 import app.sledgesune.extension.pixiv.history.HistoryStore
 import app.sledgesune.extension.pixiv.search.BookmarkThreshold
 import app.sledgesune.extension.pixiv.search.SearchRankingConfig
@@ -1046,12 +1046,6 @@ object PatchedSettings {
             )
         }
     }
-
-    private fun dp(context: Context, value: Float): Int = TypedValue.applyDimension(
-        TypedValue.COMPLEX_UNIT_DIP,
-        value,
-        context.resources.displayMetrics
-    ).toInt()
 }
 
 /**

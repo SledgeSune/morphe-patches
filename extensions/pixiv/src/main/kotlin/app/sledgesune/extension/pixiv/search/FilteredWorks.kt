@@ -20,7 +20,6 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.text.TextUtils
-import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -30,6 +29,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import app.sledgesune.extension.pixiv.aiflag.AiDetectionHelper
+import app.sledgesune.extension.pixiv.dp
 import app.sledgesune.extension.pixiv.ui.PageHost
 import app.sledgesune.extension.pixiv.ui.Strings
 import java.lang.ref.WeakReference
@@ -697,12 +697,6 @@ internal object FilteredWorks {
         val secondary = if (dark) 0xFF9E9E9E.toInt() else 0xFF6B7280.toInt()
         val divider = if (dark) 0xFF2D2D2D.toInt() else 0xFFE5E7EB.toInt()
     }
-
-    private fun dp(context: Context, value: Float): Int = TypedValue.applyDimension(
-        TypedValue.COMPLEX_UNIT_DIP,
-        value,
-        context.resources.displayMetrics
-    ).toInt()
 }
 
 /**

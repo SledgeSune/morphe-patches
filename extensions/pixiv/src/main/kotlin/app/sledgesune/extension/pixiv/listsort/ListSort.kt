@@ -1,14 +1,12 @@
 package app.sledgesune.extension.pixiv.listsort
 
+import app.sledgesune.extension.pixiv.jsonResponse
 import app.sledgesune.extension.pixiv.ui.Strings
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Interceptor
-import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
-import okhttp3.Protocol
 import okhttp3.Response
-import okhttp3.ResponseBody.Companion.toResponseBody
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
@@ -83,7 +81,7 @@ object ListSort {
             request.url.queryParameter(LIST)?.let { id ->
                 val from = request.url.queryParameter(FROM)?.toIntOrNull() ?: 0
                 val stored = synchronized(arranged) { arranged[id] } ?: Stored("{}", emptyList())
-                return answer(chain, pageOf(stored.envelope, itemsKey, stored.works, from, request.url))
+                return jsonResponse(chain.request(), pageOf(stored.envelope, itemsKey, stored.works, from, request.url))
             }
             // Later pages of a list that was opened unsorted.
             if (request.url.queryParameter("offset") != null || request.url.queryParameter("max_bookmark_id") != null) {
@@ -102,7 +100,7 @@ object ListSort {
             val works = arrange(stored.works, options)
             val id = synchronized(arranged) { UUID.randomUUID().toString().also { arranged[it] = Stored(stored.envelope, works) } }
             val url = request.url.newBuilder().addQueryParameter(LIST, id).build()
-            return answer(chain, pageOf(stored.envelope, itemsKey, works, 0, url))
+            return jsonResponse(chain.request(), pageOf(stored.envelope, itemsKey, works, 0, url))
         }
     }
 
@@ -171,13 +169,6 @@ object ListSort {
             }
         }
         return chain.proceed(request)
-    }
-
-    private fun answer(chain: Interceptor.Chain, json: String): Response {
-        val now = System.currentTimeMillis()
-        return Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(200).message("OK")
-            .header("Content-Type", "application/json").sentRequestAtMillis(now).receivedResponseAtMillis(now)
-            .body(json.toResponseBody("application/json".toMediaType())).build()
     }
 
     internal fun pageOf(envelope: String, itemsKey: String, works: List<JSONObject>, from: Int, url: HttpUrl): String {

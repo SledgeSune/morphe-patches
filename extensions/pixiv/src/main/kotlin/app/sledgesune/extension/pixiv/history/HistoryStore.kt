@@ -57,16 +57,6 @@ object HistoryStore {
     fun count(context: Context?): Int = entries(context).size
 
     @JvmStatic
-    fun contains(context: Context?, id: Long, kind: String): Boolean {
-        if (context == null) return false
-        return try {
-            synchronized(lock) { load(context).any { it.id == id && it.kind == kind } }
-        } catch (_: Throwable) {
-            false
-        }
-    }
-
-    @JvmStatic
     fun clear(context: Context?) {
         if (context == null) return
         try {

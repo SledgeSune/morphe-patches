@@ -8,7 +8,6 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.Dialog;
 import android.content.Context;
-import android.content.ContextWrapper;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.res.Configuration;
@@ -260,14 +259,6 @@ public final class DiscoveryFeedPatch {
     /** Called right after that: what pixiv knows as the current tab. */
     public static int savedTab() {
         return savedTab;
-    }
-
-    static Activity findActivity(Context context) {
-        while (context instanceof ContextWrapper) {
-            if (context instanceof Activity) return (Activity) context;
-            context = ((ContextWrapper) context).getBaseContext();
-        }
-        return null;
     }
 
     // ---- pixiv.net session -------------------------------------------------------------------------------------

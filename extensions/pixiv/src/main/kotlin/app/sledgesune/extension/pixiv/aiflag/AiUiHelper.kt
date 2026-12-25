@@ -10,7 +10,6 @@ import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.GradientDrawable
 import android.os.Handler
 import android.os.Looper
-import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -18,6 +17,7 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import app.sledgesune.extension.pixiv.dpToPx
 import app.sledgesune.extension.pixiv.ui.Strings
 import app.sledgesune.extension.pixiv.viewer.EnhancedViewerHelper
 import java.util.Collections
@@ -558,13 +558,5 @@ object AiUiHelper {
         } catch (_: Throwable) {
             0
         }
-    }
-
-    private fun dpToPx(context: Context, dp: Float): Float {
-        return TypedValue.applyDimension(
-            TypedValue.COMPLEX_UNIT_DIP,
-            dp,
-            context.resources.displayMetrics
-        )
     }
 }

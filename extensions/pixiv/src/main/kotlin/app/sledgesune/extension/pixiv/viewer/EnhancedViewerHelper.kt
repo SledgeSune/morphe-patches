@@ -2,9 +2,7 @@
 // Modified for SledgeSune patches since 2026-12-25.
 package app.sledgesune.extension.pixiv.viewer
 
-import android.app.Activity
 import android.content.Context
-import android.content.ContextWrapper
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
@@ -20,7 +18,6 @@ import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import android.util.LruCache
-import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -29,6 +26,8 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
+import app.sledgesune.extension.pixiv.dpToPx
+import app.sledgesune.extension.pixiv.findActivity
 import java.lang.ref.WeakReference
 import java.net.HttpURLConnection
 import java.net.URL
@@ -294,7 +293,7 @@ object EnhancedViewerHelper {
     }
 
     private fun currentIllust(itemView: View): Any? {
-        val fromIntent = getActivity(itemView.context)?.intent?.extras?.get(KEY_ILLUST)
+        val fromIntent = findActivity(itemView.context)?.intent?.extras?.get(KEY_ILLUST)
         return fromIntent ?: detailSnapshot?.illust
     }
 
@@ -564,24 +563,7 @@ object EnhancedViewerHelper {
         return null
     }
 
-    private fun getActivity(context: Context?): Activity? {
-        var ctx = context
-        while (ctx is ContextWrapper) {
-            if (ctx is Activity) return ctx
-            ctx = ctx.baseContext
-        }
-        return null
-    }
-
     private fun runOnMain(block: Runnable) {
         if (Looper.myLooper() == Looper.getMainLooper()) block.run() else mainHandler.post(block)
-    }
-
-    private fun dpToPx(context: Context, dp: Float): Float {
-        return TypedValue.applyDimension(
-            TypedValue.COMPLEX_UNIT_DIP,
-            dp,
-            context.resources.displayMetrics
-        )
     }
 }

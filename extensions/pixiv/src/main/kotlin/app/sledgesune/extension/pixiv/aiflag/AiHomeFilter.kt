@@ -1,9 +1,9 @@
 package app.sledgesune.extension.pixiv.aiflag
 
+import app.sledgesune.extension.pixiv.withBody
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Response
-import okhttp3.ResponseBody.Companion.toResponseBody
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -36,8 +36,7 @@ object AiHomeFilter {
             } catch (_: Throwable) {
                 raw
             }
-            return response.newBuilder().removeHeader("Content-Length").removeHeader("Content-Encoding")
-                .body(filtered.toResponseBody(type)).build()
+            return response.withBody(filtered, type)
         }
     }
 

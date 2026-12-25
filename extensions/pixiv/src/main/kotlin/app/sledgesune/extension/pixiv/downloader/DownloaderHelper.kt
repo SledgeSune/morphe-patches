@@ -2,11 +2,9 @@
 // Modified for SledgeSune patches since 2026-12-25.
 package app.sledgesune.extension.pixiv.downloader
 
-import android.app.Activity
 import android.app.AlertDialog
 import android.content.ContentValues
 import android.content.Context
-import android.content.ContextWrapper
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
@@ -25,7 +23,6 @@ import android.os.Looper
 import android.provider.MediaStore
 import android.util.Log
 import android.util.LruCache
-import android.util.TypedValue
 import android.view.Gravity
 import android.view.Menu
 import android.view.MenuItem
@@ -39,6 +36,8 @@ import android.widget.RelativeLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import app.sledgesune.extension.pixiv.dpToPx
+import app.sledgesune.extension.pixiv.findActivity
 import app.sledgesune.extension.pixiv.ui.Strings
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
@@ -346,17 +345,8 @@ object DownloaderHelper {
         val rootTb = view.rootView?.findViewById<ViewGroup>(toolbarResId)
         if (rootTb != null) return rootTb
 
-        val act = getActivity(context)
+        val act = findActivity(context)
         return act?.findViewById(toolbarResId)
-    }
-
-    private fun getActivity(context: Context?): Activity? {
-        var ctx = context
-        while (ctx is ContextWrapper) {
-            if (ctx is Activity) return ctx
-            ctx = ctx.baseContext
-        }
-        return null
     }
 
     private fun handleDownloadAction(context: Context, download: WorkDownload) {
@@ -385,7 +375,7 @@ object DownloaderHelper {
         pages: List<PageItem>,
         isComplete: Boolean = true
     ) {
-        val act = getActivity(context)
+        val act = findActivity(context)
         if (act == null) {
             showToast(context, Strings.downloadPickerNeedsApp)
             return
@@ -1324,13 +1314,5 @@ object DownloaderHelper {
         mainHandler.post {
             Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
         }
-    }
-
-    private fun dpToPx(context: Context, dp: Float): Float {
-        return TypedValue.applyDimension(
-            TypedValue.COMPLEX_UNIT_DIP,
-            dp,
-            context.resources.displayMetrics
-        )
     }
 }
