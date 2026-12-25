@@ -204,6 +204,17 @@ object Strings {
     val aiReasonNone: String get() = pick("此作品未被标记为 AI。", "この作品はAIとしてマークされていません。", "This work isn't flagged as AI.")
 
     val back: String get() = pick("返回", "戻る", "Back")
+    val listSort: String get() = pick("排序与搜索", "並べ替え・検索", "Sort & search")
+    val listSortSearch: String get() = pick("标题、标签或画师", "タイトル、タグ、作者", "Title, tag or artist")
+    val listSortPixiv: String get() = pick("Pixiv 默认顺序", "Pixivの順番", "Pixiv's order")
+    val listSortNewest: String get() = pick("最新发布", "新しい順", "Newest")
+    val listSortOldest: String get() = pick("最早发布", "古い順", "Oldest")
+    val listSortBookmarks: String get() = pick("收藏最多", "ブックマーク数順", "Most bookmarked")
+    val listSortApply: String get() = pick("应用", "適用", "Apply")
+    val listSortReset: String get() = pick("重置", "リセット", "Reset")
+    fun listSortLoading(count: Int): String = pick("正在读取… $count", "読み込み中… $count", "Loading… $count")
+    fun listSortIncomplete(count: Int): String = pick("仅读取了前 $count 个作品", "最初の $count 件のみ読み込みました", "Only the first $count works were read")
+
     val aiBookmarks: String get() = pick("收藏中的 AI 作品", "ブックマーク内のAI作品", "AI works in your bookmarks")
     val aiBookmarksOff: String get() = pick("AI 标记已关闭，请先开启。", "AIマークがオフです。先にオンにしてください。", "The AI flagger is off. Turn it on first.")
     fun aiBookmarksScanning(count: Int): String = pick("正在检查收藏… $count", "ブックマークを確認中… $count", "Checking your bookmarks… $count so far")

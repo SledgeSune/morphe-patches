@@ -444,7 +444,7 @@ public final class DiscoveryFeedPatch {
     }
 
     /** The signed-in user's id, kept by the app next to that token. */
-    static String appUserId(Context context) {
+    public static String appUserId(Context context) {
         android.accounts.AccountManager manager = android.accounts.AccountManager.get(context);
         for (android.accounts.Account account : manager.getAccountsByType("net.pixiv")) {
             String token = manager.peekAuthToken(account, "unlimited");
