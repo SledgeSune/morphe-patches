@@ -1,3 +1,9 @@
+## [1.7.2-dev.3](https://github.com/SledgeSune/morphe-patches/compare/v1.7.2-dev.2...v1.7.2-dev.3) (2026-12-28)
+
+### 🐛 Bug Fixes
+
+* **pixiv:** Keep works you didn't open out of the browsing history ([78bd06b](https://github.com/SledgeSune/morphe-patches/commit/78bd06b03d61763720ed67bed1cf1fa7c220dbde))
+
 ## [1.7.2-dev.2](https://github.com/SledgeSune/morphe-patches/compare/v1.7.2-dev.1...v1.7.2-dev.2) (2026-12-28)
 
 ### 🐛 Bug Fixes
