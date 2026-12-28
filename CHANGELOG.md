@@ -1,3 +1,9 @@
+## [1.7.2-dev.1](https://github.com/SledgeSune/morphe-patches/compare/v1.7.1...v1.7.2-dev.1) (2026-12-28)
+
+### 🐛 Bug Fixes
+
+* **pixiv:** Hide muted artists and tags in Discovery ([f4fbe07](https://github.com/SledgeSune/morphe-patches/commit/f4fbe07e0c75c6a327e1dd6c4d9fa5c63f076838))
+
 ## [1.7.1](https://github.com/SledgeSune/morphe-patches/compare/v1.7.0...v1.7.1) (2026-12-25)
 
 ### 🐛 Bug Fixes
