@@ -12,12 +12,12 @@ says what exists, how each patch hooks in, what was tested, and what is open. Up
 
 ## Start here
 
-- **Newest build:** pre-release **v1.7.2-dev.1** (2026-12-28), one change on top of stable **v1.7.1**: Discovery hides
-  muted artists and tags. Waiting for the owner's phone test.
-- **Nothing is half-built.** `dev` holds only that change on top of `main`.
-- **Next step:** hear back on v1.7.2-dev.1. A full release only when the owner asks for it.
-- **Offered, not answered:** making the work type and size filters work on pixiv's Popular tab (see
-  [Search](#search-how-it-works-now)).
+- **Newest build:** pre-release **v1.7.2-dev.2** (2026-12-28), two changes on top of stable **v1.7.1**: Discovery hides
+  muted artists and tags (dev.1), and the Popular tab respects the type, size and shape filters (dev.2). Waiting for the
+  owner's phone test.
+- **Nothing is half-built.** `dev` holds only those changes on top of `main`.
+- **Next step:** hear back on v1.7.2-dev.2. A full release only when the owner asks for it.
+- **Offered, not answered:** fixing the history and mute problems found on 2026-12-28 (see [Session log](#session-log)).
 
 ## Owner decisions (don't reopen)
 
@@ -52,7 +52,7 @@ There is no device here, so only the owner's reports count. "Applies" means `try
 | **Sync.ME** | Hide ads | Hide upgrade prompts, Skip app promotions, Keep navigation bar, Disable tracking |
 | **Waze** | Trip history: recording, Recent rows, side-menu page. Owner reported the stop button sitting under the top bar, so the button itself does appear | The new stop-button position and "ends at arrival" fix (v1.7.1), the "Drives on waze.com ›" page, Disable reroute auto-accept, Keep Waze alive, Remove ads |
 | **CP** | Opens without going to the Store; dark mode applies | The theme-listener fix in v1.7.1 |
-| **pixiv** | Discovery tab, double-tap to bookmark, Sort and search lists, bookmark count, AI bookmarks page (scan and removing) | Mutes in Discovery (v1.7.2-dev.1); search filters kept apart and reopened novels moving up in history (v1.7.1) |
+| **pixiv** | Discovery tab, double-tap to bookmark, Sort and search lists, bookmark count, AI bookmarks page (scan and removing) | Type, size and shape filters on the Popular tab (v1.7.2-dev.2); mutes in Discovery (v1.7.2-dev.1); search filters kept apart and reopened novels moving up in history (v1.7.1) |
 
 - v1.7.1's last fixes (its dev.2) went into a full release **before a phone test**, the owner's call.
 - The pixiv patches copied from Piracola were installed with builds the owner called "looking good" and "all working", but
@@ -219,8 +219,9 @@ Read against 6.207.0 on 2026-12-28; not watched running.
 
 - **Search Ranking** (`searchranking/`): pixiv ignores the popularity order for free accounts, so
   `/v1/search/illust|novel?sort=popular_desc` is answered from the free `/v1/search/popular-preview/…` list instead: about 30
-  works, no more pages. That endpoint only takes the word, match target, AI type and dates, so **type, size, tool, length and
-  other filters do nothing on the Popular tab**. The phone could apply type and size itself.
+  works, no more pages. That endpoint only takes the word, match target, AI type and dates, so the phone applies the type,
+  size and shape filters itself (`SearchRankingHelper.matches`), which can leave few or none of the 30. **Tool, novel length
+  and other filters still do nothing on the Popular tab.**
 - **Bookmark Threshold** (`searchthreshold/`, `BookmarkThreshold.kt`): drops works under a chosen count, or keeps the top X %.
   Off until a number is set. When over half a page is gone it borrows following pages (up to 4 at once, 2 s by default,
   0–10 s), cached 5 min; a funnel button lists what was filtered (max 200). On the Popular tab it can only cut the 30.
@@ -303,7 +304,7 @@ releases.
 ## Open issues
 
 1. The rows under [What still needs a phone test](#what-still-needs-a-phone-test). Ask the owner before building on them.
-2. pixiv's Popular tab ignores most search filters (above).
+2. pixiv's Popular tab ignores the tool, novel length and other remaining search filters (above).
 3. Possible blockers nobody has seen yet: Waze's server may lock config 758 (reroute) or 858/859 (keep alive).
 4. Issues are still enabled on the GitHub repo although the owner offers no support.
 5. Known limits marked `shortcut:` in the code: the AI settings list shows 200 artists; lists are cut off at 6000 works when
@@ -322,6 +323,10 @@ releases.
 
 Newest first. Details of each change are in the sections above and in `CHANGELOG.md`.
 
+- **2026-12-28** — Popular tab respects the type, size and shape filters. Review of the pixiv patches found, by reading the
+  code and not fixed: history also records the works next to the one you opened, because pixiv's pager builds their pages
+  early (`a94.R` calls `setWork` from `onCreateView`); opening the mute settings offline makes Discovery forget the
+  account's own mutes until they load again; Discovery can stay on "Loading…" if you mute everything in an exhausted list.
 - **2026-12-28** — Discovery respects mutes (v1.7.2-dev.1). Read through search and premium against 6.207.0: all hooks
   still fit. This file rewritten by app, with old notes checked and corrected.
 - **2026-12-25** — Whole-repo audit, "fix all": Waze stop button and forgotten drives, pixiv search memory and novel history,
