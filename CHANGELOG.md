@@ -1,3 +1,9 @@
+## [1.7.2-dev.2](https://github.com/SledgeSune/morphe-patches/compare/v1.7.2-dev.1...v1.7.2-dev.2) (2026-12-28)
+
+### 🐛 Bug Fixes
+
+* **pixiv:** Make the type, size and shape filters work on the Popular tab ([fbc2aeb](https://github.com/SledgeSune/morphe-patches/commit/fbc2aeb46f1351c0df08049c8f512753f81b2b7c))
+
 ## [1.7.2-dev.1](https://github.com/SledgeSune/morphe-patches/compare/v1.7.1...v1.7.2-dev.1) (2026-12-28)
 
 ### 🐛 Bug Fixes
