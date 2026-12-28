@@ -13,7 +13,8 @@ import app.morphe.patcher.patch.bytecodePatch
  *
  * Pixiv serves its history list only to premium accounts, so instead of patching the (empty) remote
  * list the works themselves are recorded as the detail screens bind them:
- *  - illustrations and manga arrive at DetailBottomBarView.setWork as the decoded work entity;
+ *  - illustrations and manga arrive at DetailBottomBarView.setWork as the decoded work entity, also for the
+ *    pages the pager builds next to the open one, so they are recorded once their page is showing;
  *  - novels are serialised to the reader's web view one by one, so the reader screen brackets the
  *    recording and only the first novel built inside it is taken.
  */
@@ -32,7 +33,7 @@ val pixivHistoryPatch: BytecodePatch = bytecodePatch(
         bottomBar.methods.firstOrNull { it.name == "setWork" && it.parameterTypes.size == 1 }
             ?.addInstructions(
                 0,
-                "invoke-static/range {p1 .. p1}, Lapp/sledgesune/extension/pixiv/history/HistoryRecorder;->recordIllust(Ljava/lang/Object;)V"
+                "invoke-static/range {p0 .. p1}, Lapp/sledgesune/extension/pixiv/history/HistoryRecorder;->recordIllust(Landroid/view/View;Ljava/lang/Object;)V"
             )
 
         val novelActivity =

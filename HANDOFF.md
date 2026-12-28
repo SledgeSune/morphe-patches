@@ -12,12 +12,12 @@ says what exists, how each patch hooks in, what was tested, and what is open. Up
 
 ## Start here
 
-- **Newest build:** pre-release **v1.7.2-dev.2** (2026-12-28), two changes on top of stable **v1.7.1**: Discovery hides
-  muted artists and tags (dev.1), and the Popular tab respects the type, size and shape filters (dev.2). Waiting for the
-  owner's phone test.
+- **Newest build:** pre-release **v1.7.2-dev.3** (2026-12-28), three changes on top of stable **v1.7.1**: Discovery hides
+  muted artists and tags (dev.1), the Popular tab respects the type, size and shape filters (dev.2), and the history only
+  records works you opened or swiped to (dev.3). Waiting for the owner's phone test.
 - **Nothing is half-built.** `dev` holds only those changes on top of `main`.
-- **Next step:** hear back on v1.7.2-dev.2. A full release only when the owner asks for it.
-- **Offered, not answered:** fixing the history and mute problems found on 2026-12-28 (see [Session log](#session-log)).
+- **Next step:** hear back on v1.7.2-dev.3. A full release only when the owner asks for it.
+- **Offered, not answered:** fixing the two mute problems found on 2026-12-28 (see [Session log](#session-log)).
 
 ## Owner decisions (don't reopen)
 
@@ -52,7 +52,7 @@ There is no device here, so only the owner's reports count. "Applies" means `try
 | **Sync.ME** | Hide ads | Hide upgrade prompts, Skip app promotions, Keep navigation bar, Disable tracking |
 | **Waze** | Trip history: recording, Recent rows, side-menu page. Owner reported the stop button sitting under the top bar, so the button itself does appear | The new stop-button position and "ends at arrival" fix (v1.7.1), the "Drives on waze.com ›" page, Disable reroute auto-accept, Keep Waze alive, Remove ads |
 | **CP** | Opens without going to the Store; dark mode applies | The theme-listener fix in v1.7.1 |
-| **pixiv** | Discovery tab, double-tap to bookmark, Sort and search lists, bookmark count, AI bookmarks page (scan and removing) | Type, size and shape filters on the Popular tab (v1.7.2-dev.2); mutes in Discovery (v1.7.2-dev.1); search filters kept apart and reopened novels moving up in history (v1.7.1) |
+| **pixiv** | Discovery tab, double-tap to bookmark, Sort and search lists, bookmark count, AI bookmarks page (scan and removing) | Type, size and shape filters on the Popular tab (v1.7.2-dev.2); mutes in Discovery (v1.7.2-dev.1); history without the neighbouring works (v1.7.2-dev.3); search filters kept apart and reopened novels moving up in history (v1.7.1) |
 
 - v1.7.1's last fixes (its dev.2) went into a full release **before a phone test**, the owner's call.
 - The pixiv patches copied from Piracola were installed with builds the owner called "looking good" and "all working", but
@@ -242,7 +242,7 @@ Read against 6.207.0 on 2026-12-28; not watched running.
 | Patch | What it does and where |
 |---|---|
 | **Adblocker** (`adblock/`) | Both "may show ads" gates answer false; the banner frame is collapsed when built (its size comes from its own container); interstitials and rate dialogs blocked |
-| **Browsing History** (`history/`) | Records works at `DetailBottomBarView.setWork` and novels at `JavaScriptNovel.<init>` between the reader's `onCreate` and `onDestroy`; replaces pixiv's premium-only `BrowsingHistoryActivity` |
+| **Browsing History** (`history/`) | Records works at `DetailBottomBarView.setWork`, once their page is the one the `ViewPager` rests on (it builds the neighbours early), and novels at `JavaScriptNovel.<init>` between the reader's `onCreate` and `onDestroy`; replaces pixiv's premium-only `BrowsingHistoryActivity` |
 | **Downloader** (`downloader/`) | Save button on the work page, into `Pictures/Pixiv`; animated works as a zip in `Download/Pixiv` |
 | **Enhanced Viewer** (`viewer/`) | Shows the standard picture until the full one loads. Our change: page addresses come from `toString()` (the `u` field moved in 6.207) |
 | **Novel Text Copy** (`novelcopy/`) | Text selection in the reader, captions and series pages; copy title/author, save the text to Downloads |
@@ -324,8 +324,8 @@ releases.
 Newest first. Details of each change are in the sections above and in `CHANGELOG.md`.
 
 - **2026-12-28** — Popular tab respects the type, size and shape filters. Review of the pixiv patches found, by reading the
-  code and not fixed: history also records the works next to the one you opened, because pixiv's pager builds their pages
-  early (`a94.R` calls `setWork` from `onCreateView`); opening the mute settings offline makes Discovery forget the
+  code: history also recorded the works next to the one you opened, because pixiv's pager builds their pages early (`a94.R`
+  calls `setWork` from `onCreateView`), fixed in dev.3. Not fixed: opening the mute settings offline makes Discovery forget the
   account's own mutes until they load again; Discovery can stay on "Loading…" if you mute everything in an exhausted list.
 - **2026-12-28** — Discovery respects mutes (v1.7.2-dev.1). Read through search and premium against 6.207.0: all hooks
   still fit. This file rewritten by app, with old notes checked and corrected.
