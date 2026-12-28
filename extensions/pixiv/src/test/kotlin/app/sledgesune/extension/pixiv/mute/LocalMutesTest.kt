@@ -152,6 +152,19 @@ class LocalMutesTest {
     }
 
     @Test
+    fun discoveryHidesLocalAndCloudMutes() {
+        val store = MuteStore(1, null) { true }
+        store.edit(5L, true)
+        store.edit("local", true)
+        store.merge(JSONObject("""{"muted_tags":[{"tag":{"name":"cloud"}}],"muted_users":[{"user":{"id":7}}]}"""))
+        assertTrue(store.hides(5L, emptyList()))
+        assertTrue(store.hides(7L, emptyList()))
+        assertTrue(store.hides(9L, listOf("other", "local")))
+        assertTrue(store.hides(9L, listOf("cloud")))
+        assertFalse(store.hides(9L, listOf("other", "clouds")))
+    }
+
+    @Test
     fun unavailableStorageNeverUploadsAnAddition() {
         current = null
         assertThrows(IOException::class.java) { edit("add_tags", "private") }

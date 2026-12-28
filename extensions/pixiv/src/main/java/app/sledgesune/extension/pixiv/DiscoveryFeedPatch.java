@@ -4,6 +4,7 @@ import app.sledgesune.extension.pixiv.aiflag.AiDetectionHelper;
 import app.sledgesune.extension.pixiv.aiflag.AiFilterConfig;
 import app.sledgesune.extension.pixiv.aiflag.AiUiHelper;
 import app.sledgesune.extension.pixiv.aiflag.WorkInfo;
+import app.sledgesune.extension.pixiv.mute.LocalMutes;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.Dialog;
@@ -312,6 +313,10 @@ public final class DiscoveryFeedPatch {
         /** Non-null when the work is bookmarked. */
         String bookmarkId;
         boolean bookmarkBusy;
+
+        boolean muted() {
+            return LocalMutes.hides(userId, info.getTags());
+        }
     }
 
     private static byte[] get(String url, String userAgent, boolean withCookies) throws Exception {
@@ -1070,6 +1075,7 @@ public final class DiscoveryFeedPatch {
         /** Shows the current tab: its kept list, or starts loading it. */
         void showFeed() {
             Feed f = feed();
+            f.works.removeIf(Work::muted); // muted since this list was loaded
             works = f.works;
             adapter.notifyDataSetChanged();
             if (!signedIn()) {
@@ -1229,6 +1235,7 @@ public final class DiscoveryFeedPatch {
                         if (!f.seen.add(w.id)) continue;
                         fresh++;
                         if (skip != null && skip.contains(w.userId)) continue;
+                        if (w.muted()) continue;
                         if (hideAi && AiDetectionHelper.isFlagged(activity, w.info)) continue;
                         f.works.add(w);
                         added++;
@@ -1240,7 +1247,7 @@ public final class DiscoveryFeedPatch {
                         f.message = "r18".equals(apiMode)
                                 ? "No R-18 works. Turn on R-18 in pixiv.net → Settings → Viewing restrictions, "
                                         + "then pull down to refresh."
-                                : unfollowed ? "Only artists you already follow came up. Pull down to refresh."
+                                : unfollowed ? "Only artists you follow or muted came up. Pull down to refresh."
                                 : "No works found. Pull down to refresh.";
                     }
                     if (shown) {

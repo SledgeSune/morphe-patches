@@ -64,6 +64,10 @@ object LocalMutes {
     fun matches(userId: Long, tags: List<MuteTag>?): Boolean = store?.matches(userId, tags) == true
 
     @JvmStatic
+    fun hides(userId: String, tags: Collection<String>): Boolean =
+        store?.hides(userId.toLongOrNull() ?: -1L, tags) == true
+
+    @JvmStatic
     fun install(builder: OkHttpClient.Builder) {
         if (builder.interceptors().none { it is MuteInterceptor }) {
             builder.addInterceptor(MuteInterceptor { store })
