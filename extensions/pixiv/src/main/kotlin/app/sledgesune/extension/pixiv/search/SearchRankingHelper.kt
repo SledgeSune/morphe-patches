@@ -3,9 +3,11 @@
 package app.sledgesune.extension.pixiv.search
 
 import app.sledgesune.extension.pixiv.withBody
+import okhttp3.HttpUrl
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Response
+import org.json.JSONArray
 import org.json.JSONObject
 
 /**
@@ -64,6 +66,25 @@ object SearchRankingHelper {
         }
     }
 
+    /** The type, size and shape filters of [search]: the preview endpoint doesn't take them, so they are applied here. */
+    internal fun matches(work: JSONObject, search: HttpUrl): Boolean {
+        // "illust_and_ugoira" and the like; the parts are the values of a work's own type.
+        val types = search.queryParameter("content_type")?.split("_and_")
+        if (types != null && work.optString("type") !in types) return false
+        fun within(size: Int, name: String): Boolean =
+            size >= (search.queryParameter("${name}_min")?.toIntOrNull() ?: 0) &&
+                size <= (search.queryParameter("${name}_max")?.toIntOrNull() ?: Int.MAX_VALUE)
+        val width = work.optInt("width")
+        val height = work.optInt("height")
+        if (!within(width, "width") || !within(height, "height")) return false
+        return when (search.queryParameter("ratio_pattern")) {
+            "portrait" -> height > width
+            "landscape" -> width > height
+            "square" -> width == height
+            else -> true
+        }
+    }
+
     private class SearchRankingInterceptor : Interceptor {
 
         override fun intercept(chain: Interceptor.Chain): Response {
@@ -93,7 +114,7 @@ object SearchRankingHelper {
                 .build()
 
             val response = chain.proceed(request.newBuilder().url(previewUrl).build())
-            return response.serveAsSearchPage(target.itemsKey)
+            return response.serveAsSearchPage(target.itemsKey, url)
         }
 
         /**
@@ -101,7 +122,7 @@ object SearchRankingHelper {
          * expects (`{items, next_url}`). The body is always rebuilt because reading it consumes the
          * stream; a read failure is left to propagate the way any other broken response would.
          */
-        private fun Response.serveAsSearchPage(itemsKey: String): Response {
+        private fun Response.serveAsSearchPage(itemsKey: String, search: HttpUrl): Response {
             val contentType = body?.contentType()
             val text = body?.string() ?: return this
 
@@ -109,7 +130,10 @@ object SearchRankingHelper {
                 val root = JSONObject(text)
                 val container = root.optJSONObject("body") ?: root
                 val items = container.optJSONArray(itemsKey) ?: return withBody(text, contentType)
-                container.put(itemsKey, items)
+                val kept = if (itemsKey != "illusts") items else JSONArray(
+                    (0 until items.length()).map(items::getJSONObject).filter { matches(it, search) }
+                )
+                container.put(itemsKey, kept)
                 container.put("next_url", JSONObject.NULL)
                 root.toString()
             } catch (_: Throwable) {

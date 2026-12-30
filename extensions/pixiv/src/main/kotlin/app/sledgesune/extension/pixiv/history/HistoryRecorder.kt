@@ -2,8 +2,13 @@
 // Modified for SledgeSune patches since 2026-12-25.
 package app.sledgesune.extension.pixiv.history
 
+import android.view.View
+import android.view.ViewTreeObserver
+import androidx.viewpager.widget.ViewPager
 import app.sledgesune.extension.pixiv.aiflag.AiDetectionHelper
 import java.lang.reflect.Field
+import java.util.WeakHashMap
+import kotlin.math.abs
 
 /**
  * Turns the works the app hands to the detail screens into [HistoryStore] entries.
@@ -23,9 +28,62 @@ object HistoryRecorder {
     @Volatile
     private var novelRecordedOnScreen = false
 
+    /** The work each detail screen's bottom bar shows. Main thread only. */
+    private val works = WeakHashMap<View, Any>()
+
+    /**
+     * Hook: DetailBottomBarView.setWork. Pixiv's pager also builds the pages next to the one that was opened, so
+     * the work is only recorded once its page is the one showing.
+     */
     @JvmStatic
-    fun recordIllust(work: Any?) {
+    fun recordIllust(bar: View, work: Any?) {
         if (work == null) return
+        try {
+            if (works.put(bar, work) == null) Watcher(bar).start()
+        } catch (_: Throwable) {
+        }
+    }
+
+    private class Watcher(private val bar: View) : View.OnAttachStateChangeListener, ViewTreeObserver.OnPreDrawListener {
+        private var recorded: Any? = null
+
+        fun start() {
+            bar.addOnAttachStateChangeListener(this)
+            if (bar.isAttachedToWindow) onViewAttachedToWindow(bar)
+        }
+
+        override fun onViewAttachedToWindow(view: View) = bar.viewTreeObserver.addOnPreDrawListener(this)
+
+        override fun onViewDetachedFromWindow(view: View) = bar.viewTreeObserver.removeOnPreDrawListener(this)
+
+        override fun onPreDraw(): Boolean {
+            try {
+                // Forgotten when the page is swiped away, so coming back to it moves the work up again.
+                val work = if (isShowing(bar)) works[bar] else null
+                if (work !== recorded) {
+                    recorded = work
+                    if (work != null) record(work)
+                }
+            } catch (_: Throwable) {
+            }
+            return true
+        }
+    }
+
+    /** False on a page of a pager that isn't the current one; true on screens without a pager. */
+    private fun isShowing(view: View): Boolean {
+        var page = view
+        while (true) {
+            val parent = page.parent as? View ?: return true
+            if (parent is ViewPager) return isCurrentPage(page.left - parent.paddingLeft, parent.scrollX, parent.width)
+            page = parent
+        }
+    }
+
+    /** A page counts once the pager has (nearly) come to rest on it, not while it is dragged into view. */
+    internal fun isCurrentPage(left: Int, scroll: Int, width: Int): Boolean = abs(left - scroll) * 20 < width
+
+    private fun record(work: Any) {
         try {
             val context = AiDetectionHelper.getContext() ?: return
             val id = (invokeNoArg(work, "getId") as? Number)?.toLong() ?: return

@@ -71,6 +71,15 @@ internal class MuteStore(
             (snapshot.tags.isNotEmpty() && tags?.any { it.getName() in snapshot.tags } == true)
     }
 
+    /**
+     * For lists pixiv doesn't filter itself (Discovery). Also covers the account's own mutes, once
+     * pixiv has loaded them in this session.
+     */
+    @Synchronized
+    fun hides(userId: Long, tags: Collection<String>): Boolean =
+        userId in entries.users || userId in remoteKeys ||
+            tags.any { it in entries.tags || it in remoteKeys }
+
     // Each native switch sends one delta. Publish a new snapshot only after the disk write succeeds.
     @Synchronized
     fun edit(key: Any, add: Boolean) {

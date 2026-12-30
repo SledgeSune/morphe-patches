@@ -1,3 +1,21 @@
+## [1.7.2-dev.3](https://github.com/SledgeSune/morphe-patches/compare/v1.7.2-dev.2...v1.7.2-dev.3) (2026-12-28)
+
+### 🐛 Bug Fixes
+
+* **pixiv:** Keep works you didn't open out of the browsing history ([78bd06b](https://github.com/SledgeSune/morphe-patches/commit/78bd06b03d61763720ed67bed1cf1fa7c220dbde))
+
+## [1.7.2-dev.2](https://github.com/SledgeSune/morphe-patches/compare/v1.7.2-dev.1...v1.7.2-dev.2) (2026-12-28)
+
+### 🐛 Bug Fixes
+
+* **pixiv:** Make the type, size and shape filters work on the Popular tab ([fbc2aeb](https://github.com/SledgeSune/morphe-patches/commit/fbc2aeb46f1351c0df08049c8f512753f81b2b7c))
+
+## [1.7.2-dev.1](https://github.com/SledgeSune/morphe-patches/compare/v1.7.1...v1.7.2-dev.1) (2026-12-28)
+
+### 🐛 Bug Fixes
+
+* **pixiv:** Hide muted artists and tags in Discovery ([f4fbe07](https://github.com/SledgeSune/morphe-patches/commit/f4fbe07e0c75c6a327e1dd6c4d9fa5c63f076838))
+
 ## [1.7.1](https://github.com/SledgeSune/morphe-patches/compare/v1.7.0...v1.7.1) (2026-12-25)
 
 ### 🐛 Bug Fixes
